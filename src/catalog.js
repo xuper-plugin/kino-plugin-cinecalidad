@@ -1,14 +1,10 @@
 // What Kino lists: Home rows, the CineCalidad section (Inicio + year tabs), Categorías, browse pages, search,
-// a movie's details and a series' episodes.
-//
-// List refs (browse):
-//   l:home      the home page, newest first (movies and series)     /page/N/
-//   l:movies    movies only                                          /ver-pelicula/page/N/
-//   l:series    series only                                          /ver-serie/page/N/
-//   g:<slug>    a genre                                              /genero-de-la-pelicula/<slug>/page/N/
-//   y:<year>    a release year                                       /release/<year>/page/N/
-import { SITE, getHtml, titlePath } from "./site.js";
-import { parseCards, parseTitlePage, parseEpisodes } from "./parse.js";
+// a movie's details and a series' episodes. Every list and title comes from cinecalidad.am, or from cinecalidad.org
+// when .am is down (backup.js); both answer the same refs (am.js lists them).
+import * as am from "./am.js";
+import * as org from "./org.js";
+import { withBackup } from "./backup.js";
+import { parseRef } from "./refs.js";
 import { t } from "./i18n.js";
 
 export const FIRST_YEAR = 1995;
@@ -38,32 +34,8 @@ export const GENRES = [
   ["peliculas-de-dc-comics-online-cinecalidad", "dc"],
 ];
 
-const badge = (s, e) => t("lastEpisode", { s, e });
-
-/** The first page's path of a list ref, without the page part, or null. */
-export function listBase(ref) {
-  const r = String(ref || "");
-  let m;
-  if (r === "l:home") return "/";
-  if (r === "l:movies") return "/ver-pelicula/";
-  if (r === "l:series") return "/ver-serie/";
-  if ((m = /^g:([a-z0-9-]{1,80})$/.exec(r))) return `/genero-de-la-pelicula/${m[1]}/`;
-  if ((m = /^y:(\d{4})$/.exec(r))) return `/release/${m[1]}/`;
-  return null;
-}
-
-/** True when the page links to page `n` of the same list (its pagination). */
-export function linksToPage(html, base, n, query = "") {
-  const tail = `${base}page/${n}/${query}`;
-  return html.includes(`"${SITE}${tail}`) || html.includes(`"${tail}`);
-}
-
 async function listPage(ref, page) {
-  const base = listBase(ref);
-  if (!base) throw kino.error("not_found", "unknown list " + ref, { userMessage: t("notFound") });
-  const html = await getHtml(page > 1 ? `${base}page/${page}/` : base);
-  const items = parseCards(html, badge);
-  return { items, next: items.length && linksToPage(html, base, page + 1) ? String(page + 1) : null };
+  return (await withBackup(() => am.list(ref, page), () => org.list(ref, page))).value;
 }
 
 const pageOf = (cursor) => Math.max(1, parseInt(cursor || "1", 10) || 1);
@@ -135,32 +107,29 @@ export async function search(query) {
   const q = String((query && query.q) || "").trim();
   if (!q) return [];
   const page = pageOf(query && query.cursor);
-  const html = await getHtml((page > 1 ? `/page/${page}/` : "/") + "?s=" + encodeURIComponent(q));
-  const items = parseCards(html, badge);
+  const found = (await withBackup(() => am.search(q, page), () => org.search(q, page))).value;
   const lean = query && query.type;
-  if (lean === "movie" || lean === "series") items.sort((a, b) => (b.kind === lean) - (a.kind === lean));
-  const next = items.length && linksToPage(html, "/", page + 1, "?s=") ? String(page + 1) : null;
-  return { items, next };
+  if (lean === "movie" || lean === "series") found.items.sort((a, b) => (b.kind === lean) - (a.kind === lean));
+  return found;
 }
 
+const INFO_KEYS = ["title", "poster", "backdrop", "overview", "genres", "rating", "year", "runtimeMinutes", "ids"];
 function infoOf(page) {
   const info = {};
-  for (const k of ["title", "poster", "overview", "genres", "rating", "ids"]) if (page[k] !== undefined) info[k] = page[k];
+  for (const k of INFO_KEYS) if (page && page[k] !== undefined) info[k] = page[k];
   return info;
 }
 
 export async function details(ref) {
-  if (!/^m:/.test(String(ref || ""))) return null;
-  const path = titlePath(ref);
-  if (!path) return null;
-  return infoOf(parseTitlePage(await getHtml(path)));
+  const r = parseRef(ref);
+  if (!r || r.kind !== "movie") return null;
+  return infoOf((await withBackup(() => am.details(r), () => org.details(r))).value);
 }
 
 export async function episodes(ref) {
-  const path = /^s:/.test(String(ref || "")) ? titlePath(ref) : null;
-  if (!path) throw kino.error("not_found", "not a series ref: " + ref, { userMessage: t("notFound") });
-  const html = await getHtml(path);
-  const list = parseEpisodes(html);
-  if (!list.length) throw kino.error("not_found", "no episodes on " + path, { userMessage: t("noEpisodes") });
-  return { series: infoOf(parseTitlePage(html)), episodes: list };
+  const r = parseRef(ref);
+  if (!r || r.kind !== "series") throw kino.error("not_found", "not a series ref: " + ref, { userMessage: t("notFound") });
+  const answer = (await withBackup(() => am.episodes(r), () => org.episodes(r))).value;
+  if (!answer.episodes.length) throw kino.error("not_found", "no episodes for " + ref, { userMessage: t("noEpisodes") });
+  return { series: infoOf(answer.series), episodes: answer.episodes };
 }

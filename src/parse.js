@@ -1,4 +1,4 @@
-// Readers for the site's HTML. Pure functions: HTML text in, plain objects out (no network, no kino).
+// Readers for cinecalidad.am's HTML. Pure functions: HTML text in, plain objects out (no network, no kino).
 //
 // Two card templates share the listings:
 //   - DooPlay cards (home, /ver-serie/, genres, years, search): <article id="post-N" class="item movies">, with
@@ -6,6 +6,7 @@
 //     "movies" in its class, series too: the kind comes from the link (/ver-pelicula/ or /ver-serie/).
 //   - Theme cards (/ver-pelicula/): <article class="post dfx fcl movies">, with .entry-title, .year, .rating, .duration.
 // Ad cards (class "naadb") link nowhere on the site and are skipped.
+import { titleRef, episodeRef, itemId } from "./refs.js";
 
 const ENTITIES = {
   amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'", nbsp: " ", hellip: "…", ndash: "–", mdash: "—",
@@ -61,9 +62,17 @@ function runtimeOf(text) {
   return minutes >= 1 && minutes <= 1000 ? minutes : 0;
 }
 
-function ratingOf(text) {
+/** A 0..10 score rounded to one decimal, or 0 when there is none. */
+export function ratingOf(text) {
   const r = parseFloat(text);
   return Number.isFinite(r) && r > 0 && r <= 10 ? Math.round(r * 10) / 10 : 0;
+}
+
+/** A server's display name from its address: "https://vimeos.net/…" is "Vimeos". */
+export function hostName(url) {
+  const host = first(String(url || ""), /^https?:\/\/(?:www\.)?([^/:]+)/i);
+  const word = host.split(".")[0] || "Servidor";
+  return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
 function genresOf(fragment) {
@@ -75,22 +84,7 @@ function genresOf(fragment) {
   return out.slice(0, 5);
 }
 
-const CARD_LINK = /href="(?:https?:\/\/[^"/]+)?\/ver-(pelicula|serie)\/([A-Za-z0-9%._~-]{1,200})\/"/i;
-
-function fnv1a(s) {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
-  return h.toString(16).padStart(8, "0");
-}
-
-/**
- * A ref as a Kino item id (^[A-Za-z0-9._~-]{1,128}$, stable): ":" and "%" become "." and "_"; a slug too long for
- * 128 characters keeps its start plus a hash of the whole ref, so two long titles never share an id.
- */
-export function idOf(ref) {
-  const id = ref.replace(":", ".").replace(/%/g, "_");
-  return id.length <= 128 ? id : id.slice(0, 118) + "-" + fnv1a(ref);
-}
+const CARD_LINK = /href="(?:https?:\/\/[^"/]+)?\/ver-(pelicula|serie)\/([A-Za-z0-9%._-]{1,200})\/"/i;
 
 /** Cards of a listing page as Kino items. `badge(season, episode)` writes the latest-episode badge of a series card. */
 export function parseCards(html, badge = null) {
@@ -105,18 +99,18 @@ export function parseCards(html, badge = null) {
     const kind = link[1].toLowerCase() === "serie" ? "series" : "movie";
     const slug = link[2];
     if (slug === "page" || slug === "feed") continue;
-    const ref = (kind === "series" ? "s:" : "m:") + slug;
-    if (seen.has(ref)) continue;
+    const id = itemId(kind, slug);
+    if (seen.has(id)) continue;
     const title = clean(first(body,
       /<div class="in_title">([\s\S]*?)<\/div>/,
       /class="entry-title">([\s\S]*?)<\/(?:h2|div)>/,
       /<img[^>]+alt="([^"]+)"/));
     if (!title) continue;
-    seen.add(ref);
-    const item = { id: idOf(ref), ref, title, kind };
+    seen.add(id);
+    const year = first(body, /<p>\s*((?:19|20)\d{2})\s*<\/p>/, /class="year">\s*((?:19|20)\d{2})/);
+    const item = { id, ref: titleRef(kind, slug, year), title, kind };
     const poster = first(body, /data-src="(https:\/\/image\.tmdb\.org\/[^"]+)"/, /\ssrc="(https:\/\/image\.tmdb\.org\/[^"]+)"/);
     if (poster) item.poster = tmdbImage(poster);
-    const year = first(body, /<p>\s*((?:19|20)\d{2})\s*<\/p>/, /class="year">\s*((?:19|20)\d{2})/);
     if (year) item.year = year;
     const overview = clean(first(body, /class="custom_synop">([\s\S]*?)<\/p>/, /class="entry-content">\s*<p>([\s\S]*?)<\/p>/));
     if (overview) item.overview = overview;
@@ -154,12 +148,6 @@ export function parseServers(html) {
   return out;
 }
 
-function hostName(url) {
-  const host = first(url, /^https?:\/\/(?:www\.)?([^/:]+)/i);
-  const word = host.split(".")[0] || "Servidor";
-  return word.charAt(0).toUpperCase() + word.slice(1);
-}
-
 /** The facts of a movie or series page: title, poster, synopsis, genres, rating and, when the page reveals it, the TMDB id. */
 export function parseTitlePage(html) {
   const info = {};
@@ -183,20 +171,23 @@ export function parseTitlePage(html) {
   return info;
 }
 
-/** The episodes of a series page, every season, sorted. Each ref is e:<the episode page's own slug>. */
-export function parseEpisodes(html) {
+/**
+ * The episodes of a series page, every season, sorted. Each ref names its .am page and its series (slug and year), so
+ * the backup site can find the same episode.
+ */
+export function parseEpisodes(html, series, year = "") {
   const out = [];
   const seen = new Set();
   for (const m of each(/<li class="mark-[^"]*">([\s\S]*?)<\/li>/, html)) {
     const body = m[1];
     const num = /class="numerando">\s*S(\d+)\s*-\s*E(\d+)/i.exec(body);
-    const link = /href="[^"]*\/ver-el-episodio\/([A-Za-z0-9%._~-]{1,200})\/"[^>]*>([\s\S]*?)<\/a>/i.exec(body);
+    const link = /href="[^"]*\/ver-el-episodio\/([A-Za-z0-9%._-]{1,200})\/"[^>]*>([\s\S]*?)<\/a>/i.exec(body);
     if (!num || !link) continue;
     const season = Number(num[1]);
     const number = Number(num[2]);
     if (season < 1 || number < 1 || seen.has(season + "x" + number)) continue;
     seen.add(season + "x" + number);
-    const ep = { season, number, ref: "e:" + link[1] };
+    const ep = { season, number, ref: episodeRef(link[1], series, year, season, number) };
     const title = clean(link[2]);
     if (title) ep.title = title;
     const still = first(body, /data-src="(https:\/\/image\.tmdb\.org\/[^"]+)"/, /\ssrc="(https:\/\/image\.tmdb\.org\/[^"]+)"/);
@@ -204,4 +195,10 @@ export function parseEpisodes(html) {
     out.push(ep);
   }
   return out.sort((a, b) => a.season - b.season || a.number - b.number);
+}
+
+/** The .am page slug of one episode, read from its series page. */
+export function episodePageOf(html, season, episode) {
+  const found = parseEpisodes(html, "x").find((e) => e.season === season && e.number === episode);
+  return found ? found.ref.slice(2, found.ref.indexOf("|")) : "";
 }

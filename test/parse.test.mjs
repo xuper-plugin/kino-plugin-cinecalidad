@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseCards, parseServers, parseEpisodes, parseTitlePage, idOf, tmdbImage, clean } from "../src/parse.js";
+import { parseCards, parseServers, parseEpisodes, episodePageOf, parseTitlePage, tmdbImage, clean, hostName } from "../src/parse.js";
 
 const DOOPLAY = `
 <article id="post-2881040" class="item movies" data-cf="!"><div class="poster custom"><div class="selt">Película</div>
@@ -25,7 +25,7 @@ const THEME = `<article class="post dfx fcl movies"><header class="entry-header"
 
 test("DooPlay cards: kind from the link, ads skipped, clean poster, year, quality, series badge", () => {
   const items = parseCards(DOOPLAY, (s, e) => `T${s} E${e}`);
-  assert.deepEqual(items.map((x) => x.ref), ["m:espias-a-escondidas", "s:power-rangers", "s:%e5%83%95%e3%82%89"]);
+  assert.deepEqual(items.map((x) => x.ref), ["m:espias-a-escondidas~2019", "s:power-rangers~1993", "s:%e5%83%95%e3%82%89"]);
   const [movie, series, encoded] = items;
   assert.equal(movie.kind, "movie");
   assert.equal(movie.id, "m.espias-a-escondidas");
@@ -48,14 +48,6 @@ test("theme cards (/ver-pelicula/): rating, runtime and genres", () => {
   assert.equal(movie.overview, "El espía más genial del mundo …");
 });
 
-test("ids: Kino's pattern, stable, and distinct for long refs", () => {
-  const long1 = "s:" + "%e3%81%a1".repeat(40) + "a";
-  const long2 = "s:" + "%e3%81%a1".repeat(40) + "b";
-  for (const ref of [long1, long2, "s:saint-seiya-%cf%89-omega"]) assert.match(idOf(ref), /^[A-Za-z0-9._~-]{1,128}$/);
-  assert.equal(idOf(long1), idOf(long1));
-  assert.notEqual(idOf(long1), idOf(long2));
-});
-
 test("servers: the site's order, names without their tags, no trailer", () => {
   const html = `<ul><li id="player-option-1" class="dooplay_player_option  " style="x" data-option="https://vimeos.net/embed-xkal207cf3kx.html">
 Vimeos<span>Recomendado</span></li><li id="player-option-2" class="dooplay_player_option  " data-option="https://videoapp.zip/e/movie/485942">Videoapp</li>
@@ -70,10 +62,14 @@ test("episodes: both address schemes, every season, sorted", () => {
   const li = (s, e, slug, title) => `<li class="mark-${s}"><div class="imagen"><img data-src="https://image.tmdb.org/t/p/w185/${slug}.jpg" class="lazy" src=""></div>
 <div class="numerando">S${s}-E${e}</div><div class="episodiotitle"><a href="https://www.cinecalidad.am/ver-el-episodio/${slug}/">${title}</a></div></li>`;
   const html = `<ul class="episodios">${li(2, 1, "tmdb-15804-s2-e1", "Episodio 1")}${li(1, 2, "breaking-bad-1x2", "El gato &#8211; bolsa")}${li(1, 1, "breaking-bad-1x1", "Principio del fin")}</ul>`;
-  const eps = parseEpisodes(html);
+  const eps = parseEpisodes(html, "breaking-bad", "2008");
   assert.deepEqual(eps.map((e) => [e.season, e.number, e.ref]), [
-    [1, 1, "e:breaking-bad-1x1"], [1, 2, "e:breaking-bad-1x2"], [2, 1, "e:tmdb-15804-s2-e1"],
+    [1, 1, "e:breaking-bad-1x1|breaking-bad~2008|1|1"],
+    [1, 2, "e:breaking-bad-1x2|breaking-bad~2008|1|2"],
+    [2, 1, "e:tmdb-15804-s2-e1|breaking-bad~2008|2|1"],
   ]);
+  assert.equal(episodePageOf(html, 2, 1), "tmdb-15804-s2-e1");
+  assert.equal(episodePageOf(html, 9, 9), "");
   assert.equal(eps[1].title, "El gato – bolsa");
   assert.equal(eps[0].still, "https://image.tmdb.org/t/p/w185/breaking-bad-1x1.jpg");
 });
@@ -97,4 +93,5 @@ test("title page: skips the site's own h1, reads synopsis, rating, genres and th
 test("text helpers", () => {
   assert.equal(tmdbImage("https://image.tmdb.org/t/p/w185//a.jpg"), "https://image.tmdb.org/t/p/w185/a.jpg");
   assert.equal(clean(" <b>Caf&eacute;</b>&nbsp; Society&#8217;s "), "Café Society’s");
+  assert.equal(hostName("https://www.videoapp.zip/e/movie/1"), "Videoapp");
 });

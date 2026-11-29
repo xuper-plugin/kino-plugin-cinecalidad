@@ -1,4 +1,5 @@
 Kino plugin "CineCalidad". Site behaviour (the listing and card templates, the title and episode pages, the player buttons
-and their data-option embeds, the year and genre listings) was read from the live site www.cinecalidad.am. The resolver
+and their data-option embeds, the year and genre listings) was read from the live site www.cinecalidad.am; the backup's
+JSON API (/wp-api/v1: listing, search, single, episodes, player) was read from cinecalidad.org's own web app. The resolver
 door and capture fallback follow the Kino plugin "Cuevana Pro" (xuper-plugin/kino-plugin-cuevanapro, Apache-2.0), by the
 same author. The sdk/ folder is the Kino plugin kit (kinotvapp/kino-plugin-sdk, Apache-2.0).

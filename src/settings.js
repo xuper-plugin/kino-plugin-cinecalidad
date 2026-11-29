@@ -1,13 +1,8 @@
-// The settings form's status line: whether the site answers, and how fast.
-import { SITE, UA } from "./site.js";
-import { t } from "./i18n.js";
+// The settings form's status lines: whether each site answers, and how fast.
+import * as am from "./am.js";
+import * as org from "./org.js";
 
 export async function settingsStatus() {
-  const started = Date.now();
-  try {
-    const res = await kino.fetch(SITE + "/", { method: "HEAD", headers: { "User-Agent": UA }, timeoutMs: 8000 });
-    return { siteStatus: res.ok ? t("statusOk", { ms: Date.now() - started }) : t("statusHttp", { code: res.status }) };
-  } catch (_) {
-    return { siteStatus: t("statusDown") };
-  }
+  const [siteStatus, backupStatus] = await Promise.all([am.status(), org.status()]);
+  return { siteStatus, backupStatus };
 }

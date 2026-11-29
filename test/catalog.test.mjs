@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { yearTabs, listBase, linksToPage, GENRES, FIRST_YEAR } from "../src/catalog.js";
+import { yearTabs, GENRES, FIRST_YEAR } from "../src/catalog.js";
+import { listBase, linksToPage } from "../src/am.js";
 import { headersOf, pickBest } from "../src/play.js";
-import { titlePath } from "../src/site.js";
 import { TEXT_KEYS } from "../src/i18n.js";
 
 test("year tabs: 8 years each, newest first, down to the first year, at most 7 beside Inicio", () => {
@@ -15,7 +15,7 @@ test("year tabs: 8 years each, newest first, down to the first year, at most 7 b
   for (const x of tabs) assert.ok(x.label.length <= 24);
 });
 
-test("list refs map to the site's listing pages", () => {
+test("list refs map to cinecalidad.am's listing pages", () => {
   assert.equal(listBase("l:home"), "/");
   assert.equal(listBase("l:movies"), "/ver-pelicula/");
   assert.equal(listBase("l:series"), "/ver-serie/");
@@ -31,14 +31,6 @@ test("pagination: a link to the next page of the same list, never another list's
   assert.equal(linksToPage(html, "/ver-serie/", 3), true);
   assert.equal(linksToPage(html, "/", 3), false);
   assert.equal(linksToPage(html, "/", 5, "?s="), true);
-});
-
-test("title refs map to their pages; anything else is refused", () => {
-  assert.equal(titlePath("m:batman-ninja"), "/ver-pelicula/batman-ninja/");
-  assert.equal(titlePath("s:breaking-bad"), "/ver-serie/breaking-bad/");
-  assert.equal(titlePath("e:tmdb-15804-s1-e1"), "/ver-el-episodio/tmdb-15804-s1-e1/");
-  assert.equal(titlePath("e:../../wp-admin"), null);
-  assert.equal(titlePath("m:a/b"), null);
 });
 
 test("streams: HLS preferred, header lists and referer merged", () => {

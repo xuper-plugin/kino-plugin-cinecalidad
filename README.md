@@ -35,6 +35,21 @@ abre Vimeos directo, sin página oculta.
   año con su lista completa por páginas.
 - **Categorías**: todas las películas, todas las series y 19 géneros del sitio.
 - **Búsqueda**, **ficha** de película con sinopsis, géneros, nota y su id de TMDB, y **temporadas y episodios** con imagen.
+- **Sitio de respaldo**: si cinecalidad.am no responde, todo sale de cinecalidad.org (ver abajo).
+
+## Sitio de respaldo
+
+[cinecalidad.org](https://cinecalidad.org/) es otra cara del mismo sitio: el mismo catálogo y los mismos enlaces de
+video, servidos por la API JSON de su aplicación. El plugin usa cinecalidad.am y pasa a cinecalidad.org cuando .am no
+responde, viene vacío o no tiene el título; tras una caída deja de esperar a .am durante tres minutos.
+
+- Inicio, la sección con sus años, categorías, búsqueda, fichas, episodios y reproducción funcionan desde cualquiera de
+  los dos.
+- Un título es el mismo en los dos: .org lo nombra como .am más el año (`batman-ninja` → `batman-ninja-2018`), así que la
+  biblioteca y *Continuar viendo* no se duplican al cambiar de sitio.
+- Encuentra en .org todas las películas y casi todas las series de .am (55 de 60 en una muestra); faltan las que .org
+  guarda con su nombre original («Policías de Chicago» es *Chicago P.D.*).
+- **Ajustes ▸ CineCalidad** muestra si responde cada sitio.
 
 ## Servidores
 
@@ -54,10 +69,13 @@ que Kino carga (y que va firmado).
 src/
   plugin.js     las funciones que Kino llama (solo reexporta)
   catalog.js    Inicio, sección con pestañas por año, categorías, listas, búsqueda, ficha y episodios
-  play.js       resolve: servidores de la página → Resolver → página oculta
-  parse.js      lectores del HTML del sitio (sin red)
-  site.js       la dirección del sitio, las peticiones y las refs de cada título
-  settings.js   la línea de estado de Ajustes
+  play.js       resolve: servidores del título → Resolver → página oculta
+  backup.js     cinecalidad.am primero, cinecalidad.org si .am se cae o no tiene el título
+  am.js         cinecalidad.am: páginas, listas y servidores
+  org.js        cinecalidad.org: su API JSON con las mismas refs que .am
+  parse.js      lectores del HTML de .am (sin red)
+  refs.js       las refs de cada título, comunes a los dos sitios
+  settings.js   las líneas de estado de Ajustes
   i18n.js       todos los textos, en español e inglés
 test/           pruebas sin red (y que plugin.js esté al día con src/)
 sdk/            el kit de Kino: validador y ejecutor local
@@ -68,7 +86,7 @@ npm install
 npm test            # pruebas sin red
 npm run validate    # compila plugin.js y valida el manifiesto con el kit
 node sdk/run.mjs . section y2010
-node sdk/run.mjs --provider ../kino-plugin-kino-resolver . resolve m:batman-ninja
+node sdk/run.mjs --provider ../kino-plugin-kino-resolver . resolve m:batman-ninja~2018
 ```
 
 Licencia Apache-2.0 (ver `LICENSE` y `NOTICE`).
@@ -90,6 +108,11 @@ opens Vimeos directly.
 **What it has:** Home rows; its own section with an *Inicio* tab and **year filters** (four tabs of eight years each,
 2026 back to 1995, one row per year with its full paged list); Categories (all movies, all series and the site's 19
 genres); search; movie details with synopsis, genres, rating and TMDB id; seasons and episodes.
+
+**Backup site:** cinecalidad.org serves the same catalog and the same video links through its app's JSON API. The plugin
+reads cinecalidad.am and switches to cinecalidad.org when .am does not answer, comes back empty or lacks the title (and
+stops waiting for .am for three minutes after it fails). A title keeps the same ref and id on both sites (.org names it
+like .am plus the year), so the library never doubles up. Settings shows whether each site answers.
 
 **Development:** the code lives in `src/` (see the tree above); `npm run build` bundles it with esbuild into the single
 `plugin.js` Kino loads. `npm test` runs the offline tests, `npm run validate` builds and checks the manifest with the kit.
