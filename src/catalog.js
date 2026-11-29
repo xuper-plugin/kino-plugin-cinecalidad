@@ -32,7 +32,7 @@ const QUALITY_4K = "4k-ultra-hd,web-dl-4k-hdr,web-dl-4k,web-dl-4k-hdr10";
 const CATEGORY_GENRES = ["accion", "comedia", "drama", "terror", "animacion", "ciencia-ficcion", "romance", "suspense", "aventura", "familia"];
 
 async function listPage(ref, page) {
-  if (/^[tfx]:/.test(ref)) return org.list(ref, page);
+  if (/^(?:[tfx]|top):/.test(ref)) return org.list(ref, page);
   return (await withBackup(() => am.list(ref, page), () => org.list(ref, page))).value;
 }
 
@@ -56,11 +56,12 @@ async function rowsOf(defs) {
   return rows;
 }
 
-/** Kino's Home: what is new, then series, anime, telenovelas, the three big platforms and three genres. */
+/** Kino's Home: what is new, the most watched today, series, anime, telenovelas, the three big platforms and three genres. */
 export function homeRows(now = new Date().getFullYear()) {
   const named = (name) => t("homeRow", { name });
   return [
     { id: "latest", title: t("homeLatest"), ref: "l:home" },
+    { id: "top-day", title: named(t("rowTopToday")), ref: "top:day:any" },
     { id: "y" + now, title: t("homeReleases", { year: now }), ref: "y:" + now },
     { id: "series", title: t("homeSeries"), ref: "l:series", genre: "series" },
     { id: "anime", title: named(t("rowAnime")), ref: "t:animes", genre: "anime" },
@@ -94,11 +95,11 @@ const byGenre = (prefix, type, genres) => genres.map((g) => ({ id: `${prefix}-${
 export function tabRows(tab, now = new Date().getFullYear()) {
   switch (tab) {
     case "peliculas":
-      return [{ id: "movies", title: t("rowLatest"), ref: "l:movies" }, ...byGenre("m", "movies", MOVIE_GENRES)];
+      return [{ id: "movies", title: t("rowLatest"), ref: "l:movies" }, { id: "m-top", title: t("rowPopularToday"), ref: "top:day:movies" }, ...byGenre("m", "movies", MOVIE_GENRES)];
     case "series":
-      return [{ id: "series", title: t("rowLatest"), ref: "l:series" }, ...byGenre("s", "tvshows", SERIES_GENRES)];
+      return [{ id: "series", title: t("rowLatest"), ref: "l:series" }, { id: "s-top", title: t("rowPopularToday"), ref: "top:day:tvshows" }, ...byGenre("s", "tvshows", SERIES_GENRES)];
     case "animes":
-      return [{ id: "anime", title: t("rowLatest"), ref: "t:animes" }, ...byGenre("a", "animes", ANIME_GENRES)];
+      return [{ id: "anime", title: t("rowLatest"), ref: "t:animes" }, { id: "a-top", title: t("rowPopularToday"), ref: "top:day:animes" }, ...byGenre("a", "animes", ANIME_GENRES)];
     case "generos":
       return GENRES.map((g) => ({ id: "g-" + g, title: genreTitle(g), ref: "g:" + g }));
     case "plataformas":
@@ -106,11 +107,13 @@ export function tabRows(tab, now = new Date().getFullYear()) {
     default:
       return [
         { id: "latest", title: t("rowLatest"), ref: "l:home" },
+        { id: "top-day", title: t("rowTopToday"), ref: "top:day:any" },
         { id: "y" + now, title: t("rowReleases", { year: now }), ref: "y:" + now },
         { id: "movies", title: t("rowMovies"), ref: "l:movies" },
         { id: "series", title: t("rowSeries"), ref: "l:series" },
         { id: "anime", title: t("rowAnime"), ref: "t:animes" },
         { id: "novels", title: t("rowNovels"), ref: "t:novels" },
+        { id: "top-week", title: t("rowTopWeek"), ref: "top:week:any" },
       ];
   }
 }

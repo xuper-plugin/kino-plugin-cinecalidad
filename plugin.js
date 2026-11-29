@@ -60,6 +60,9 @@ var TEXTS = {
     quality4k: "En 4K",
     genre_western: "Western",
     tabYears: "A\xF1os",
+    rowTopToday: "Lo m\xE1s visto hoy",
+    rowTopWeek: "Lo m\xE1s visto de la semana",
+    rowPopularToday: "Populares hoy",
     homeRow: "{name} en CineCalidad",
     homeReleases: "Estrenos {year} en CineCalidad",
     filters: "Filtros",
@@ -153,6 +156,9 @@ var TEXTS = {
     quality4k: "In 4K",
     genre_western: "Western",
     tabYears: "Years",
+    rowTopToday: "Most watched today",
+    rowTopWeek: "Most watched this week",
+    rowPopularToday: "Popular today",
     homeRow: "{name} on CineCalidad",
     homeReleases: "{year} releases on CineCalidad",
     filters: "Filters",
@@ -589,6 +595,7 @@ function listQuery(ref) {
   if (r === "l:movies") return { type: "movies", filters: [] };
   if (r === "l:series") return { type: "tvshows", filters: [] };
   if (m = /^t:(animes|novels)$/.exec(r)) return { type: m[1], filters: [] };
+  if (m = /^top:(day|week|month):(any|movies|tvshows|animes)$/.exec(r)) return { type: m[2], filters: [], top: m[1] };
   if (m = /^g:([a-z0-9-]{1,80})$/.exec(r)) return { type: "any", filters: [{ tax: "genres", slugs: [m[1]] }] };
   if (m = /^y:(\d{4})$/.exec(r)) return { type: "any", filters: [{ tax: "years", slugs: [m[1]] }] };
   if (m = FILTERED.exec(r)) return { type: m[1], filters: [{ tax: m[2], slugs: m[3].split(",") }] };
@@ -609,6 +616,10 @@ function combinedRef(type, picks) {
 async function list2(ref, page, { backdrops = false } = {}) {
   const q = listQuery(ref);
   if (!q) throw kino.error("not_found", "unknown list " + ref, { userMessage: t("notFound") });
+  if (q.top) {
+    const data2 = await api("/tops", { postType: q.type, range: q.top, page, orderBy: "latest", order: "desc", postsPerPage: PER_PAGE });
+    return pageOf(data2, page, { backdrop: backdrops });
+  }
   const filter = {};
   for (const f of q.filters) filter[f.tax] = await Promise.all(f.slugs.map((s) => termId(f.tax, s)));
   const data = await api(`/listing/${q.type}`, {
@@ -883,7 +894,7 @@ var COUNTRIES2 = [["mexico", "mexico"], ["espana", "espana"], ["colombia", "colo
 var QUALITY_4K = "4k-ultra-hd,web-dl-4k-hdr,web-dl-4k,web-dl-4k-hdr10";
 var CATEGORY_GENRES = ["accion", "comedia", "drama", "terror", "animacion", "ciencia-ficcion", "romance", "suspense", "aventura", "familia"];
 async function listPage(ref, page) {
-  if (/^[tfx]:/.test(ref)) return list2(ref, page);
+  if (/^(?:[tfx]|top):/.test(ref)) return list2(ref, page);
   return (await withBackup(() => list(ref, page), () => list2(ref, page))).value;
 }
 var pageOf2 = (cursor) => Math.max(1, parseInt(cursor || "1", 10) || 1);
@@ -906,6 +917,7 @@ function homeRows(now = (/* @__PURE__ */ new Date()).getFullYear()) {
   const named2 = (name) => t("homeRow", { name });
   return [
     { id: "latest", title: t("homeLatest"), ref: "l:home" },
+    { id: "top-day", title: named2(t("rowTopToday")), ref: "top:day:any" },
     { id: "y" + now, title: t("homeReleases", { year: now }), ref: "y:" + now },
     { id: "series", title: t("homeSeries"), ref: "l:series", genre: "series" },
     { id: "anime", title: named2(t("rowAnime")), ref: "t:animes", genre: "anime" },
@@ -933,11 +945,11 @@ var byGenre = (prefix, type, genres) => genres.map((g) => ({ id: `${prefix}-${g}
 function tabRows(tab, now = (/* @__PURE__ */ new Date()).getFullYear()) {
   switch (tab) {
     case "peliculas":
-      return [{ id: "movies", title: t("rowLatest"), ref: "l:movies" }, ...byGenre("m", "movies", MOVIE_GENRES)];
+      return [{ id: "movies", title: t("rowLatest"), ref: "l:movies" }, { id: "m-top", title: t("rowPopularToday"), ref: "top:day:movies" }, ...byGenre("m", "movies", MOVIE_GENRES)];
     case "series":
-      return [{ id: "series", title: t("rowLatest"), ref: "l:series" }, ...byGenre("s", "tvshows", SERIES_GENRES)];
+      return [{ id: "series", title: t("rowLatest"), ref: "l:series" }, { id: "s-top", title: t("rowPopularToday"), ref: "top:day:tvshows" }, ...byGenre("s", "tvshows", SERIES_GENRES)];
     case "animes":
-      return [{ id: "anime", title: t("rowLatest"), ref: "t:animes" }, ...byGenre("a", "animes", ANIME_GENRES)];
+      return [{ id: "anime", title: t("rowLatest"), ref: "t:animes" }, { id: "a-top", title: t("rowPopularToday"), ref: "top:day:animes" }, ...byGenre("a", "animes", ANIME_GENRES)];
     case "generos":
       return GENRES.map((g) => ({ id: "g-" + g, title: genreTitle(g), ref: "g:" + g }));
     case "plataformas":
@@ -945,11 +957,13 @@ function tabRows(tab, now = (/* @__PURE__ */ new Date()).getFullYear()) {
     default:
       return [
         { id: "latest", title: t("rowLatest"), ref: "l:home" },
+        { id: "top-day", title: t("rowTopToday"), ref: "top:day:any" },
         { id: "y" + now, title: t("rowReleases", { year: now }), ref: "y:" + now },
         { id: "movies", title: t("rowMovies"), ref: "l:movies" },
         { id: "series", title: t("rowSeries"), ref: "l:series" },
         { id: "anime", title: t("rowAnime"), ref: "t:animes" },
-        { id: "novels", title: t("rowNovels"), ref: "t:novels" }
+        { id: "novels", title: t("rowNovels"), ref: "t:novels" },
+        { id: "top-week", title: t("rowTopWeek"), ref: "top:week:any" }
       ];
   }
 }

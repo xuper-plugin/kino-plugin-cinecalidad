@@ -112,6 +112,8 @@ export function listQuery(ref) {
   if (r === "l:movies") return { type: "movies", filters: [] };
   if (r === "l:series") return { type: "tvshows", filters: [] };
   if ((m = /^t:(animes|novels)$/.exec(r))) return { type: m[1], filters: [] };
+  // The most watched (the site's "populares"): today, this week or this month, of every type or one.
+  if ((m = /^top:(day|week|month):(any|movies|tvshows|animes)$/.exec(r))) return { type: m[2], filters: [], top: m[1] };
   if ((m = /^g:([a-z0-9-]{1,80})$/.exec(r))) return { type: "any", filters: [{ tax: "genres", slugs: [m[1]] }] };
   if ((m = /^y:(\d{4})$/.exec(r))) return { type: "any", filters: [{ tax: "years", slugs: [m[1]] }] };
   if ((m = FILTERED.exec(r))) return { type: m[1], filters: [{ tax: m[2], slugs: m[3].split(",") }] };
@@ -139,6 +141,10 @@ export function combinedRef(type, picks) {
 export async function list(ref, page, { backdrops = false } = {}) {
   const q = listQuery(ref);
   if (!q) throw kino.error("not_found", "unknown list " + ref, { userMessage: t("notFound") });
+  if (q.top) {
+    const data = await api("/tops", { postType: q.type, range: q.top, page, orderBy: "latest", order: "desc", postsPerPage: PER_PAGE });
+    return pageOf(data, page, { backdrop: backdrops });
+  }
   const filter = {};
   for (const f of q.filters) filter[f.tax] = await Promise.all(f.slugs.map((s) => termId(f.tax, s)));
   const data = await api(`/listing/${q.type}`, {

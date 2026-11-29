@@ -29,7 +29,7 @@ mientras falte, la pantalla de CineCalidad muestra el botón para instalarlo y n
 
 ## Qué trae
 
-- **Inicio de Kino**: once filas — recién agregadas, estrenos del año, series, animes, novelas, Netflix, Disney+, Prime
+- **Inicio de Kino**: doce filas — recién agregadas, lo más visto hoy, estrenos del año, series, animes, novelas, Netflix, Disney+, Prime
   Video, acción, comedia y terror.
 - **Una pantalla propia** (la pantalla estándar de los plugins de xuper-plugin), que se abre desde el menú:
   - un **destacado con slides** arriba (fondo ancho, sinopsis y botón para abrir la ficha);
@@ -42,8 +42,9 @@ mientras falte, la pantalla de CineCalidad muestra el botón para instalarlo y n
   Necesita Kino 0.9.91 o más nuevo.
 - **La sección de siempre** («CineCalidad») con ocho pestañas, organizada como el *Explorar* de cinecalidad.org; cada
   fila abre su lista completa por páginas:
-  - *Inicio*: recién agregadas, estrenos del año, películas, series, animes y novelas.
-  - *Películas*, *Series* y *Animes*: una fila por género de ese tipo.
+  - *Inicio*: recién agregadas, lo más visto hoy, estrenos del año, películas, series, animes, novelas y lo más visto de
+    la semana.
+  - *Películas*, *Series* y *Animes*: las populares de hoy y una fila por género de ese tipo.
   - *Géneros*: los 17 géneros del sitio.
   - *Plataformas*: Netflix, Disney+, Prime Video, HBO Max, Paramount+, Crunchyroll, ViX y Claro video.
   - *2026 – 2011* y *2010 – 1995*: una fila por año.
