@@ -29,13 +29,23 @@ abre Vimeos directo, sin página oculta.
 
 ## Qué trae
 
-- **Inicio de Kino**: recién agregadas y series.
-- **Una sección propia** («CineCalidad») con ocho pestañas, organizada como el *Explorar* de cinecalidad.org; cada fila
-  abre su lista completa por páginas:
+- **Inicio de Kino**: once filas — recién agregadas, estrenos del año, series, animes, novelas, Netflix, Disney+, Prime
+  Video, acción, comedia y terror.
+- **Una pantalla propia** (la pantalla estándar de los plugins de xuper-plugin), que se abre desde el menú:
+  - un **destacado con slides** arriba (fondo ancho, sinopsis y botón para abrir la ficha);
+  - siete pestañas, de hasta ocho filas cada una: *Inicio*, *Películas*, *Series*, *Animes*, *Géneros*, *Plataformas* y
+    *Años*;
+  - **Filtros** en la barra: una hoja con tipo, géneros, año (desde 1950), plataformas, idiomas, países y calidad, que se
+    combinan entre sí (por ejemplo *Películas · Terror · 2024 · Netflix*); «Ver resultados» abre la lista de Kino con más
+    páginas;
+  - la búsqueda y los **Ajustes** con el estado de los dos sitios.
+  Necesita Kino 0.9.91 o más nuevo.
+- **La sección de siempre** («CineCalidad») con ocho pestañas, organizada como el *Explorar* de cinecalidad.org; cada
+  fila abre su lista completa por páginas:
   - *Inicio*: recién agregadas, estrenos del año, películas, series, animes y novelas.
   - *Películas*, *Series* y *Animes*: una fila por género de ese tipo.
   - *Géneros*: los 17 géneros del sitio.
-  - *Plataformas*: Netflix, Disney+, Prime Video, HBO Max, Paramount+, Crunchyroll y ViX.
+  - *Plataformas*: Netflix, Disney+, Prime Video, HBO Max, Paramount+, Crunchyroll, ViX y Claro video.
   - *2026 – 2011* y *2010 – 1995*: una fila por año.
 - **Categorías** (24 mosaicos): todas las películas, series, animes y novelas; audio latino, audio castellano y
   subtituladas; títulos de México, España, Colombia, Argentina, Corea del Sur y Japón; en 4K; y diez géneros.
@@ -74,6 +84,12 @@ que Kino carga (y que va firmado).
 ```
 src/
   plugin.js     las funciones que Kino llama (solo reexporta)
+  screen.js     la pantalla propia: la pantalla estándar (std/) con las pestañas, el destacado y los filtros
+  filters.js    la hoja de Filtros y la lista que abre «Ver resultados»
+  std/          la pantalla estándar de los plugins de xuper-plugin (copia de _standard, versión 1.11.0)
+  terms.js      géneros, plataformas, idiomas, países y calidades por los que se agrupa
+  years.js      los años que se listan
+  logo.js       el ícono como dirección data: para la barra
   catalog.js    Inicio, la sección y sus pestañas, categorías, listas, búsqueda, ficha y episodios
   play.js       resolve: servidores del título → Resolver → página oculta
   backup.js     cinecalidad.am primero, cinecalidad.org si .am se cae o no tiene el título
@@ -110,6 +126,11 @@ this plugin only lists and opens them inside Kino.
 Kino's plugin search). Kino asks for three permissions shown in red: hidden web pages to find the video, video from any
 server, and any public server (https only, never your home network). Install the recommended **Resolver** plugin too: it
 opens Vimeos directly.
+
+**Its own screen** (xuper-plugin's standard screen, Kino 0.9.91 or newer): a hero with slides, seven tabs (Inicio,
+Movies, Series, Anime, Genres, Platforms, Years) and a **Filters** sheet in the bar that combines type, genres, year
+(back to 1950), platforms, languages, countries and quality; «Show results» opens Kino's own paged list. Kino's Home gets
+eleven rows.
 
 **What it has:** Home rows; its own section with eight tabs laid out like cinecalidad.org's *Explorar* (Inicio; Movies,
 Series and Anime by genre; Genres; Platforms: Netflix, Disney+, Prime Video, HBO Max, Paramount+, Crunchyroll, ViX; and

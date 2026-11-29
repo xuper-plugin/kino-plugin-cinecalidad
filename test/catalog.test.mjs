@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { yearTabs, sectionTabs, tabRows, categories, GENRES, FIRST_YEAR } from "../src/catalog.js";
+import { yearTabs, sectionTabs, tabRows, categories, homeRows, GENRES, FIRST_YEAR } from "../src/catalog.js";
 import { listBase, linksToPage } from "../src/am.js";
-import { listQuery } from "../src/org.js";
+import { listQuery, combinedRef } from "../src/org.js";
 import { headersOf, pickBest } from "../src/play.js";
 import { TEXT_KEYS } from "../src/i18n.js";
 
@@ -46,12 +46,31 @@ test("categories: 24 tiles with texts, unique ids and list refs", async () => {
   }
 });
 
-test(".org list refs: types, and a type filtered by up to four terms of one taxonomy", () => {
-  assert.deepEqual(listQuery("t:animes"), { type: "animes" });
-  assert.deepEqual(listQuery("g:terror"), { type: "any", tax: "genres", slugs: ["terror"] });
-  assert.deepEqual(listQuery("f:movies:genres:ciencia-ficcion"), { type: "movies", tax: "genres", slugs: ["ciencia-ficcion"] });
-  assert.deepEqual(listQuery("f:any:quality:a,b,c,d"), { type: "any", tax: "quality", slugs: ["a", "b", "c", "d"] });
-  for (const bad of ["f:any:quality:a,b,c,d,e", "f:wwe:genres:x", "f:any:cast:x", "t:movies", "f:any:genres:"]) assert.equal(listQuery(bad), null, bad);
+test(".org list refs: types, a type filtered by up to four terms of one taxonomy, and the sheet's combined filters", () => {
+  assert.deepEqual(listQuery("t:animes"), { type: "animes", filters: [] });
+  assert.deepEqual(listQuery("g:terror"), { type: "any", filters: [{ tax: "genres", slugs: ["terror"] }] });
+  assert.deepEqual(listQuery("f:movies:genres:ciencia-ficcion"), { type: "movies", filters: [{ tax: "genres", slugs: ["ciencia-ficcion"] }] });
+  assert.deepEqual(listQuery("f:any:quality:a,b,c,d"), { type: "any", filters: [{ tax: "quality", slugs: ["a", "b", "c", "d"] }] });
+  assert.deepEqual(listQuery("x:tvshows|genres=drama|years=2024"), { type: "tvshows", filters: [{ tax: "genres", slugs: ["drama"] }, { tax: "years", slugs: ["2024"] }] });
+  assert.deepEqual(listQuery("x:novels"), { type: "novels", filters: [] });
+  for (const bad of ["f:any:quality:a,b,c,d,e", "f:wwe:genres:x", "f:any:cast:x", "t:movies", "f:any:genres:", "x:any|genres=a|genres=b", "x:any|cast=x", "x:any|genres=a,b,c,d,e"]) {
+    assert.equal(listQuery(bad), null, bad);
+  }
+});
+
+test("the sheet's picks as a ref: only known taxonomies, four terms each, nothing picked is no ref", () => {
+  assert.equal(combinedRef("movies", { genres: ["terror"], years: ["2024"] }), "x:movies|genres=terror|years=2024");
+  assert.equal(combinedRef("any", { genres: ["a", "b", "c", "d", "e"] }), "x:any|genres=a,b,c,d");
+  assert.equal(combinedRef("any", {}), null);
+  assert.equal(combinedRef("animes", {}), "x:animes");
+});
+
+test("Kino's Home: what is new first, at most 20 rows, ids Kino accepts", () => {
+  const rows = homeRows(2026);
+  assert.equal(rows[0].ref, "l:home");
+  assert.ok(rows.length >= 8 && rows.length <= 20);
+  assert.equal(new Set(rows.map((r) => r.id)).size, rows.length);
+  for (const r of rows) assert.ok(listBase(r.ref) || listQuery(r.ref), r.ref);
 });
 
 test("list refs map to cinecalidad.am's listing pages", () => {

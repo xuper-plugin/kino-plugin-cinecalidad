@@ -6,22 +6,15 @@ import * as am from "./am.js";
 import * as org from "./org.js";
 import { withBackup } from "./backup.js";
 import { parseRef } from "./refs.js";
-import { t } from "./i18n.js";
+import { t, textIn } from "./i18n.js";
+import { genreTitle, PLATFORMS } from "./terms.js";
+import { FIRST_YEAR } from "./years.js";
 
-export const FIRST_YEAR = 1995;
+export { FIRST_YEAR };
 const MAX_TABS = 8;
 const MAX_ROWS = 20;
 const FIXED_TABS = ["inicio", "peliculas", "series", "animes", "generos", "plataformas"];
-const TAB_TEXT = { inicio: "tabHome", peliculas: "rowMovies", series: "rowSeries", animes: "tabAnime", generos: "tabGenres", plataformas: "tabPlatforms" };
-
-const GENRE_TEXT = {
-  accion: "action", animacion: "animation", aventura: "adventure", belica: "war", "ciencia-ficcion": "scifi",
-  comedia: "comedy", crimen: "crime", documental: "documentary", drama: "drama", familia: "family", fantasia: "fantasy",
-  historia: "history", misterio: "mystery", musica: "music", romance: "romance", suspense: "thriller", terror: "horror",
-  "action-adventure": "actionAdventure", "sci-fi-fantasy": "scifiFantasy", kids: "kids", reality: "reality",
-  "war-politics": "warPolitics",
-};
-const genreTitle = (slug) => t("genre_" + GENRE_TEXT[slug]);
+const TAB_TEXT = { inicio: "tabHome", peliculas: "rowMovies", series: "rowSeries", animes: "tabAnime", generos: "tabGenres", plataformas: "tabPlatforms", anios: "tabYears" };
 
 /** The genre pages both sites have (the Géneros tab). */
 export const GENRES = [
@@ -33,18 +26,13 @@ const MOVIE_GENRES = ["accion", "aventura", "comedia", "drama", "terror", "suspe
 const SERIES_GENRES = ["drama", "comedia", "crimen", "misterio", "action-adventure", "sci-fi-fantasy", "animacion", "kids", "documental", "reality", "familia", "war-politics"];
 const ANIME_GENRES = ["action-adventure", "sci-fi-fantasy", "comedia", "drama", "misterio", "fantasia", "romance", "aventura", "accion", "terror"];
 
-/** Streaming platforms, [.org slug, brand name]. */
-export const PLATFORMS = [
-  ["netflix", "Netflix"], ["disney-plus", "Disney+"], ["amazon-prime-video", "Prime Video"], ["hbo-max", "HBO Max"],
-  ["paramount-plus", "Paramount+"], ["crunchyroll", "Crunchyroll"], ["vix", "ViX"],
-];
 const LANGS = ["latino", "castellano", "subtitulado"];
 const COUNTRIES = [["mexico", "mexico"], ["espana", "espana"], ["colombia", "colombia"], ["argentina", "argentina"], ["corea-del-sur", "koreaSouth"], ["japon", "japan"]];
 const QUALITY_4K = "4k-ultra-hd,web-dl-4k-hdr,web-dl-4k,web-dl-4k-hdr10";
 const CATEGORY_GENRES = ["accion", "comedia", "drama", "terror", "animacion", "ciencia-ficcion", "romance", "suspense", "aventura", "familia"];
 
 async function listPage(ref, page) {
-  if (/^[tf]:/.test(ref)) return org.list(ref, page);
+  if (/^[tfx]:/.test(ref)) return org.list(ref, page);
   return (await withBackup(() => am.list(ref, page), () => org.list(ref, page))).value;
 }
 
@@ -68,11 +56,22 @@ async function rowsOf(defs) {
   return rows;
 }
 
-export function home() {
-  return rowsOf([
+/** Kino's Home: what is new, then series, anime, telenovelas, the three big platforms and three genres. */
+export function homeRows(now = new Date().getFullYear()) {
+  const named = (name) => t("homeRow", { name });
+  return [
     { id: "latest", title: t("homeLatest"), ref: "l:home" },
-    { id: "series", title: t("homeSeries"), ref: "l:series" },
-  ]);
+    { id: "y" + now, title: t("homeReleases", { year: now }), ref: "y:" + now },
+    { id: "series", title: t("homeSeries"), ref: "l:series", genre: "series" },
+    { id: "anime", title: named(t("rowAnime")), ref: "t:animes", genre: "anime" },
+    { id: "novels", title: named(t("rowNovels")), ref: "t:novels", genre: "series" },
+    ...PLATFORMS.slice(0, 3).map(([slug, name]) => ({ id: "p-" + slug, title: named(name), ref: `f:any:providers:${slug}` })),
+    ...["accion", "comedia", "terror"].map((g) => ({ id: "g-" + g, title: named(genreTitle(g)), ref: "g:" + g })),
+  ];
+}
+
+export function home() {
+  return rowsOf(homeRows());
 }
 
 /** The year tabs that fit beside the fixed ones: newest first, one row per year, down to FIRST_YEAR. */
@@ -127,6 +126,45 @@ export async function section(arg) {
   const tab = yearTab ? yearTab.id : FIXED_TABS.includes(wanted) ? wanted : "inicio";
   const defs = yearTab ? yearTab.years.map((y) => ({ id: "y" + y, title: String(y), ref: "y:" + y })) : tabRows(tab, now);
   return { tabs: sectionTabs(now), tab, rows: await rowsOf(defs) };
+}
+
+// ---- the plugin's own screen (screen.js): the standard screen's tabs, at most 8 rails each, and a hidden row of slides ----
+
+const SCREEN_TABS = ["inicio", "peliculas", "series", "animes", "generos", "plataformas", "anios"];
+const SCREEN_RAILS = 8;
+/** Where each tab's slider comes from: .org's titles carry a wide picture and a synopsis. */
+const SLIDES_FROM = { inicio: "l:home", peliculas: "l:movies", series: "l:series", animes: "t:animes", generos: "g:accion", plataformas: "f:any:providers:netflix" };
+
+export function screenTabs() {
+  return SCREEN_TABS.map((id) => ({ id, label: textIn("es", TAB_TEXT[id]), labelEn: textIn("en", TAB_TEXT[id]) }));
+}
+
+/** A screen tab's rails: the section's own rows, cut to what the screen draws; the years tab, the last eight years. */
+export function screenRowDefs(tab, now = new Date().getFullYear()) {
+  if (tab === "anios") return Array.from({ length: SCREEN_RAILS }, (_, i) => now - i).map((y) => ({ id: "y" + y, title: String(y), ref: "y:" + y }));
+  if (tab === "inicio") {
+    return [
+      ...tabRows("inicio", now),
+      ...PLATFORMS.slice(0, 2).map(([slug, name]) => ({ id: "p-" + slug, title: name, ref: `f:any:providers:${slug}` })),
+    ].slice(0, SCREEN_RAILS);
+  }
+  return tabRows(SCREEN_TABS.includes(tab) ? tab : "inicio", now).slice(0, SCREEN_RAILS);
+}
+
+async function slidesRow(ref) {
+  if (!ref) return null;
+  try {
+    const items = (await org.list(ref, 1, { backdrops: true })).items.filter((i) => i.backdrop).slice(0, 10);
+    return items.length ? { id: "slides", title: "slides", hidden: true, items } : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/** The standard screen's loadTab: `{ rows }`, the slides first (a hidden row feeds the slider only). */
+export async function screenTab(tab, now = new Date().getFullYear()) {
+  const [rows, slides] = await Promise.all([rowsOf(screenRowDefs(tab, now)), slidesRow(tab === "anios" ? "y:" + now : SLIDES_FROM[tab])]);
+  return { rows: slides ? [slides, ...rows] : rows };
 }
 
 export async function categories() {

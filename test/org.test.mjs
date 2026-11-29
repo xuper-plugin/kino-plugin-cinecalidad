@@ -18,9 +18,10 @@ test("posts become items with .am's refs and ids; animes are series, other kinds
   assert.deepEqual(movie, {
     id: "m.batman-ninja", ref: "m:batman-ninja~2018", title: "Batman Ninja", kind: "movie",
     poster: "https://cinecalidad.org/wp-content/uploads/thumbs/a_hd.webp",
-    backdrop: "https://cinecalidad.org/wp-content/uploads/backdrops/a.webp",
     year: "2018", overview: "Batman & Joker", rating: 5.9, runtimeMinutes: 85,
   });
+  const wide = itemOf({ type: "movies", slug: "batman-ninja-2018", title: "Batman Ninja", images: { backdrop: "/backdrops/a.webp" } }, { backdrop: true });
+  assert.equal(wide.backdrop, "https://cinecalidad.org/wp-content/uploads/backdrops/a.webp");
   assert.equal(itemOf({ type: "animes", slug: "basilisk-2005", title: "Basilisk (2005)" }).ref, "s:basilisk~2005");
   assert.equal(itemOf({ type: "wwe", slug: "raw-2024", title: "Raw" }), null);
 });

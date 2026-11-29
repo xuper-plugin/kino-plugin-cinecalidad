@@ -9,8 +9,9 @@
 import * as am from "./am.js";
 import * as org from "./org.js";
 import { withBackup } from "./backup.js";
-import { parseRef } from "./refs.js";
+import { parseRef, titleRef } from "./refs.js";
 import { t } from "./i18n.js";
+import { notePlayed } from "./screen.js";
 
 const HLS = "application/vnd.apple.mpegurl";
 const RESOLVE_MS = 60000;
@@ -113,6 +114,8 @@ export async function resolve(ref) {
     if (only == null) {
       const others = servers.map((_, j) => j).filter((j) => j !== i).slice(0, MAX_ALTERNATIVES);
       if (others.length) stream.alternatives = others.map((j) => ({ ref: `c:${base}@${letter}${j}`, label: servers[j].name }));
+      // The screen's recent row shows the card: a movie's own ref, an episode's series.
+      notePlayed(r.kind === "episode" ? titleRef("series", r.series, r.year) : base);
     }
     return stream;
   }

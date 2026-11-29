@@ -54,8 +54,12 @@ export function splitSlug(slug) {
 
 const titleOf = (s) => decode(String(s || "")).replace(/\s*\((?:19|20)\d{2}\)\s*$/, "").trim();
 
-/** A movie, series, anime or telenovela post as a Kino item with .am's ref and id; null for the site's other kinds (wwe). */
-export function itemOf(p) {
+/**
+ * A movie, series, anime or telenovela post as a Kino item with .am's ref and id; null for the site's other kinds (wwe).
+ * The backdrop only with `backdrop` (the slider and a title's page): Kino draws a list card that has one wide, and .am's
+ * cards have none, so lists keep one shape.
+ */
+export function itemOf(p, { backdrop = false } = {}) {
   const kind = KIND[p && p.type];
   if (!kind) return null;
   const { slug, year: slugYear } = splitSlug(p.slug);
@@ -65,7 +69,7 @@ export function itemOf(p) {
   const item = { id: itemId(kind, slug), ref: titleRef(kind, slug, year), title, kind };
   const img = p.images || {};
   if (img.poster) item.poster = UPLOADS + img.poster;
-  if (img.backdrop) item.backdrop = UPLOADS + img.backdrop;
+  if (backdrop && img.backdrop) item.backdrop = UPLOADS + img.backdrop;
   if (/^\d{4}$/.test(year)) item.year = year;
   const overview = decode(p.overview || "").trim();
   if (overview) item.overview = overview;
@@ -76,8 +80,8 @@ export function itemOf(p) {
   return item;
 }
 
-function pageOf(data, page) {
-  const items = ((data && data.posts) || []).map(itemOf).filter(Boolean);
+function pageOf(data, page, opts) {
+  const items = ((data && data.posts) || []).map((p) => itemOf(p, opts)).filter(Boolean);
   const last = Number(data && data.pagination && data.pagination.last_page) || 0;
   return { items, next: items.length && last > page ? String(page + 1) : null };
 }
@@ -89,35 +93,59 @@ async function termId(tax, slug) {
   return termIds.get(key);
 }
 
-const FILTERED = /^f:(any|movies|tvshows|animes|novels):(genres|years|providers|lang|country|quality):([a-z0-9-]{1,60}(?:,[a-z0-9-]{1,60}){0,3})$/;
+export const LIST_TYPES = ["any", "movies", "tvshows", "animes", "novels"];
+export const TAXONOMIES = ["genres", "years", "providers", "lang", "country", "quality"];
+const TERMS = "[a-z0-9-]{1,60}(?:,[a-z0-9-]{1,60}){0,3}";
+const FILTERED = new RegExp(`^f:(${LIST_TYPES.join("|")}):(${TAXONOMIES.join("|")}):(${TERMS})$`);
+const COMBINED = new RegExp(`^x:(${LIST_TYPES.join("|")})((?:\\|(?:${TAXONOMIES.join("|")})=${TERMS}){0,6})$`);
 
 /**
- * The API query of a list ref: { type, tax?, slugs? }, or null. Besides .am's refs (l:home, l:movies, l:series,
- * g:<genre>, y:<year>), only .org answers t:<type> (animes, novels) and f:<type>:<taxonomy>:<slug>[,<slug>…], a type
- * filtered by up to four terms of one taxonomy (the API reads no more than four).
+ * The API query of a list ref: { type, filters: [{ tax, slugs }] }, or null. Besides .am's refs (l:home, l:movies,
+ * l:series, g:<genre>, y:<year>), only .org answers t:<type> (animes, novels), f:<type>:<taxonomy>:<slug>[,<slug>…] (a
+ * type filtered by up to four terms of one taxonomy: the API reads no more than four) and
+ * x:<type>|<taxonomy>=<slugs>|… (the filters sheet: several taxonomies at once, each at most once).
  */
 export function listQuery(ref) {
   const r = String(ref || "");
   let m;
-  if (r === "l:home") return { type: "any" };
-  if (r === "l:movies") return { type: "movies" };
-  if (r === "l:series") return { type: "tvshows" };
-  if ((m = /^t:(animes|novels)$/.exec(r))) return { type: m[1] };
-  if ((m = /^g:([a-z0-9-]{1,80})$/.exec(r))) return { type: "any", tax: "genres", slugs: [m[1]] };
-  if ((m = /^y:(\d{4})$/.exec(r))) return { type: "any", tax: "years", slugs: [m[1]] };
-  if ((m = FILTERED.exec(r))) return { type: m[1], tax: m[2], slugs: m[3].split(",") };
+  if (r === "l:home") return { type: "any", filters: [] };
+  if (r === "l:movies") return { type: "movies", filters: [] };
+  if (r === "l:series") return { type: "tvshows", filters: [] };
+  if ((m = /^t:(animes|novels)$/.exec(r))) return { type: m[1], filters: [] };
+  if ((m = /^g:([a-z0-9-]{1,80})$/.exec(r))) return { type: "any", filters: [{ tax: "genres", slugs: [m[1]] }] };
+  if ((m = /^y:(\d{4})$/.exec(r))) return { type: "any", filters: [{ tax: "years", slugs: [m[1]] }] };
+  if ((m = FILTERED.exec(r))) return { type: m[1], filters: [{ tax: m[2], slugs: m[3].split(",") }] };
+  if ((m = COMBINED.exec(r))) {
+    const filters = m[2].split("|").filter(Boolean).map((part) => {
+      const [tax, terms] = part.split("=");
+      return { tax, slugs: terms.split(",") };
+    });
+    return new Set(filters.map((f) => f.tax)).size === filters.length ? { type: m[1], filters } : null;
+  }
   return null;
 }
 
-export async function list(ref, page) {
+/** The ref of the filters sheet's picks ({ tax: [slugs] }), or null when nothing is picked. */
+export function combinedRef(type, picks) {
+  const t0 = LIST_TYPES.includes(type) ? type : "any";
+  const parts = TAXONOMIES
+    .map((tax) => [tax, (Array.isArray(picks[tax]) ? picks[tax] : []).filter((s) => /^[a-z0-9-]{1,60}$/.test(s)).slice(0, 4)])
+    .filter(([, slugs]) => slugs.length > 0)
+    .map(([tax, slugs]) => `|${tax}=${slugs.join(",")}`);
+  return parts.length || t0 !== "any" ? `x:${t0}${parts.join("")}` : null;
+}
+
+/** A list from the API; `backdrops` keeps each title's wide picture (the slider). */
+export async function list(ref, page, { backdrops = false } = {}) {
   const q = listQuery(ref);
   if (!q) throw kino.error("not_found", "unknown list " + ref, { userMessage: t("notFound") });
-  const filter = q.tax ? { [q.tax]: await Promise.all(q.slugs.map((s) => termId(q.tax, s))) } : null;
+  const filter = {};
+  for (const f of q.filters) filter[f.tax] = await Promise.all(f.slugs.map((s) => termId(f.tax, s)));
   const data = await api(`/listing/${q.type}`, {
-    ...(filter ? { filter: JSON.stringify(filter) } : {}),
+    ...(q.filters.length ? { filter: JSON.stringify(filter) } : {}),
     page, orderBy: "latest", order: "desc", postType: q.type, postsPerPage: PER_PAGE,
   });
-  return pageOf(data, page);
+  return pageOf(data, page, { backdrop: backdrops });
 }
 
 export async function search(q, page) {
@@ -174,7 +202,7 @@ async function find(kind, slug, year) {
 }
 
 function infoOf(p) {
-  const item = itemOf(p) || {};
+  const item = itemOf(p, { backdrop: true }) || {};
   const info = {};
   for (const k of ["title", "poster", "backdrop", "overview", "rating", "year", "runtimeMinutes"]) if (item[k] !== undefined) info[k] = item[k];
   return info;
