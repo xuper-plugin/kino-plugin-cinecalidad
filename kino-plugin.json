@@ -1,7 +1,8 @@
 {
   "id": "cinecalidad",
   "name": "CineCalidad",
-  "version": "1.6.0",
+  "version": "1.6.1",
+  "telemetry": true,
   "apiVersion": 30,
   "entry": "plugin.js",
   "icon": "icon.png",
@@ -126,6 +127,6 @@
   },
   "signature": {
     "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    "value": "c62be6f3d7b1f2591a27d81a99ff26a4a9876de99fbfd98c763a37dea2f0c4422ee6df6b284dd4e674c11a16cbaef42d158ae0177c94379d45cac811de483708"
+    "value": "3396a90d70373e1c5211b83a0b3d13bfe146f2b14f8ff5ad826546b24c4824b8b9d0481ad108e6faf9d59e9f14227a9f0a4a3e2c19fc00bfc9ad3628ffab100a"
   }
 }
