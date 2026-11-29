@@ -1245,7 +1245,7 @@ var rail = (r, key, words, headers) => ({
   items: r.items,
   ...withHeaders(headers)
 });
-function browseView(cfg, { tab, data, recent, pending, failed, searching = false, device = "phone", own = null, ownActions = [], ownNodes = [] }) {
+function browseView(cfg, { tab, data, recent, pending, failed, searching = false, device = "phone", own = null, ownActions = [], ownNodes = [], ownTop = [] }) {
   const tv = device === "tv";
   const tabs = own ? [cfg.tabs[0]] : cfg.tabs;
   const active = tabs.some((t2) => t2.id === tab) ? tab : tabs[0].id;
@@ -1303,7 +1303,7 @@ function browseView(cfg, { tab, data, recent, pending, failed, searching = false
     appBar,
     body: { type: "Column", key: "page", children: [
       ...withTabs && !tv ? [{ type: "Column", key: "tabsRow", padding: { compact: 0, expanded: 24 }, children: [tabBar(tabs, active)] }] : [],
-      { type: "SingleChildScrollView", key: "browse-" + active, flex: 1, children: ownBlocks ? ownBlocks.filter((b) => b && Array.isArray(b.nodes) && b.nodes.length).flatMap((b, i) => b.edge ? b.nodes : [{ type: "Column", key: "block-" + i, padding: { compact: 12, expanded: 24 }, gap: 16, crossAxisAlignment: "stretch", children: b.nodes }]) : [...banner ? [banner] : [], { type: "Column", padding: { compact: 12, expanded: 24 }, gap: 16, children: body }] },
+      { type: "SingleChildScrollView", key: "browse-" + active, flex: 1, children: ownBlocks ? ownBlocks.filter((b) => b && Array.isArray(b.nodes) && b.nodes.length).flatMap((b, i) => b.edge ? b.nodes : [{ type: "Column", key: "block-" + i, padding: { compact: 12, expanded: 24 }, gap: 16, crossAxisAlignment: "stretch", children: b.nodes }]) : [...banner ? [banner] : [], { type: "Column", padding: { compact: 12, expanded: 24 }, gap: 16, children: [...Array.isArray(ownTop) ? ownTop : [], ...body] }] },
       // std 1.11.0: the plugin's own nodes (extras.nodes): pop-ups declared in the tree, drawn only once opened.
       ...Array.isArray(ownNodes) ? ownNodes : []
     ] },
@@ -1670,7 +1670,8 @@ function makeStandardScreen({ kino: kino2, name, nameEn, nameStyle = null, logo 
       searching,
       device,
       ownActions: extras && extras.actions ? extras.actions(x) || [] : [],
-      ownNodes: extras && extras.nodes ? extras.nodes(x) || [] : []
+      ownNodes: extras && extras.nodes ? extras.nodes(x) || [] : [],
+      ownTop: extras && extras.top ? extras.top(x) || [] : []
     });
   }
   function cutShort() {
@@ -1854,7 +1855,9 @@ var twin2 = (key, field) => ({ [field]: textIn("es", key), [field + "En"]: textI
 var keyed = (value, key) => ({ value, label: textIn("es", key), labelEn: textIn("en", key) });
 var named = (value, name) => ({ value, label: name, labelEn: name });
 function filtersButton() {
-  return { type: "IconButton", key: "filtersButton", icon: "filter_list", ...twin2("filters", "labelText"), ...twin2("filters", "tooltip"), onPressed: { ui: [{ open: SHEET }] } };
+  return { type: "Row", key: "filtersRow", children: [
+    { type: "Button", key: "filtersButton", variant: "secondary", icon: "filter_list", ...twin2("filters", "labelText"), onPressed: { ui: [{ open: SHEET }] } }
+  ] };
 }
 function filtersSheet(now = (/* @__PURE__ */ new Date()).getFullYear()) {
   const years = [];
@@ -1928,12 +1931,12 @@ var standard = () => std ?? (std = makeStandardScreen({
   logoAspect: LOGO_ASPECT,
   needsResolver: true,
   hasSettings: true,
-  // The bar holds four buttons (search, filters, settings and the back arrow): a smaller name keeps it on one line on a phone.
+  // A smaller name on a phone keeps the bar on one line.
   nameStyle: { compact: "h5", expanded: "h4" },
   tabs: screenTabs(),
   loadTab: (tab) => screenTab(tab),
   extras: {
-    actions: () => [filtersButton()],
+    top: () => [filtersButton()],
     nodes: () => [filtersSheet()],
     events: { applyFilters: async ({ state }) => applyFilters(state && state.inputs) }
   }

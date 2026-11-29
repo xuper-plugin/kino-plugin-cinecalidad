@@ -97,7 +97,7 @@ const rail = (r, key, words, headers) => ({
  * titles. `pending`: some tab is still being fetched (the timer polls only then). `failed`: the active tab could not load.
  * `searching`: the search box is open (Back then closes it: the Scaffold declares `onBack`).
  */
-export function browseView(cfg, { tab, data, recent, pending, failed, searching = false, device = "phone", own = null, ownActions = [], ownNodes = [] }) {
+export function browseView(cfg, { tab, data, recent, pending, failed, searching = false, device = "phone", own = null, ownActions = [], ownNodes = [], ownTop = [] }) {
   const tv = device === "tv";
   // `own` (std's `page`): the plugin's own body nodes in place of the tabs and their rails.
   const tabs = own ? [cfg.tabs[0]] : cfg.tabs;
@@ -157,7 +157,8 @@ export function browseView(cfg, { tab, data, recent, pending, failed, searching 
       { type: "SingleChildScrollView", key: "browse-" + active, flex: 1, children: ownBlocks
         ? ownBlocks.filter((b) => b && Array.isArray(b.nodes) && b.nodes.length).flatMap((b, i) => (b.edge ? b.nodes
           : [{ type: "Column", key: "block-" + i, padding: { compact: 12, expanded: 24 }, gap: 16, crossAxisAlignment: "stretch", children: b.nodes }]))
-        : [...(banner ? [banner] : []), { type: "Column", padding: { compact: 12, expanded: 24 }, gap: 16, children: body }] },
+        // std 1.11.2: the plugin's own nodes right under the slider (extras.top), before the rails.
+        : [...(banner ? [banner] : []), { type: "Column", padding: { compact: 12, expanded: 24 }, gap: 16, children: [...(Array.isArray(ownTop) ? ownTop : []), ...body] }] },
       // std 1.11.0: the plugin's own nodes (extras.nodes): pop-ups declared in the tree, drawn only once opened.
       ...(Array.isArray(ownNodes) ? ownNodes : []),
     ] },

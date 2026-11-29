@@ -9,12 +9,12 @@ import { filtersButton, filtersSheet, applyFilters } from "./filters.js";
 let std = null;
 const standard = () => (std ??= makeStandardScreen({
   kino, name: "CineCalidad", logo: LOGO, logoAspect: LOGO_ASPECT, needsResolver: true, hasSettings: true,
-  // The bar holds four buttons (search, filters, settings and the back arrow): a smaller name keeps it on one line on a phone.
+  // A smaller name on a phone keeps the bar on one line.
   nameStyle: { compact: "h5", expanded: "h4" },
   tabs: screenTabs(),
   loadTab: (tab) => screenTab(tab),
   extras: {
-    actions: () => [filtersButton()],
+    top: () => [filtersButton()],
     nodes: () => [filtersSheet()],
     events: { applyFilters: async ({ state }) => applyFilters(state && state.inputs) },
   },

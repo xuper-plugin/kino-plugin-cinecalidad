@@ -1,5 +1,6 @@
 // The filters sheet of the plugin's screen, laid out like cinecalidad.org's Explorar: type, genres, year, platforms,
-// languages, countries and quality, all combined. The bar's button opens it at once (a local ui operation, no plugin call);
+// languages, countries and quality, all combined. The «Filtros» button under the slider opens it at once (a local ui
+// operation, no plugin call);
 // «Ver resultados» opens Kino's own paged list of the matching titles (an x: list ref that .org answers).
 import { combinedRef, LIST_TYPES } from "./org.js";
 import { textIn } from "./i18n.js";
@@ -14,8 +15,11 @@ const twin = (key, field) => ({ [field]: textIn("es", key), [field + "En"]: text
 const keyed = (value, key) => ({ value, label: textIn("es", key), labelEn: textIn("en", key) });
 const named = (value, name) => ({ value, label: name, labelEn: name });
 
+/** «Filtros» under the slider (std's extras.top): a labelled button in a row of its own, so it keeps its own width. */
 export function filtersButton() {
-  return { type: "IconButton", key: "filtersButton", icon: "filter_list", ...twin("filters", "labelText"), ...twin("filters", "tooltip"), onPressed: { ui: [{ open: SHEET }] } };
+  return { type: "Row", key: "filtersRow", children: [
+    { type: "Button", key: "filtersButton", variant: "secondary", icon: "filter_list", ...twin("filters", "labelText"), onPressed: { ui: [{ open: SHEET }] } },
+  ] };
 }
 
 export function filtersSheet(now = new Date().getFullYear()) {

@@ -44,7 +44,7 @@ test("the sheet and its answer pass Kino's rules on phone and TV, in both langua
   const s = makeStandardScreen({
     kino: fakeKino(), name: "CineCalidad", logo: "data:image/png;base64,AAAA", needsResolver: false, hasSettings: true,
     tabs: screenTabs(), loadTab: async () => ({ rows: [{ id: "r", title: "R", ref: "l:home", items: [{ id: "m.x", ref: "m:x~2020", title: "X", kind: "movie", poster: "https://image.tmdb.org/t/p/w342/x.jpg" }] }] }),
-    extras: { actions: () => [filtersButton()], nodes: () => [filtersSheet(2026)], events: { applyFilters: async ({ state }) => applyFilters(state.inputs) } },
+    extras: { top: () => [filtersButton()], nodes: () => [filtersSheet(2026)], events: { applyFilters: async ({ state }) => applyFilters(state.inputs) } },
   });
   for (const device of ["phone", "tv"]) {
     for (const lang of ["es", "en"]) {
@@ -52,7 +52,11 @@ test("the sheet and its answer pass Kino's rules on phone and TV, in both langua
       for (let i = 0; i < 5 && state.pending && state.pending.length; i++) state = { ...state, ...((await s.screenEvent({ name: "tick", state, device })) || {}).state };
       const tree = await s.screen({ state, device, installed: {} });
       assert.ok(nodes(tree).some((n) => n.key === SHEET), "the sheet is declared");
-      assert.ok(tree.appBar.actions.some((a) => a.key === "filtersButton"));
+      assert.ok(!tree.appBar.actions.some((a) => a.key === "filtersButton"), "not in the bar");
+      const scroll = nodes(tree.body).find((n) => n.type === "SingleChildScrollView");
+      const button = nodes(scroll.children[1].children[0]).find((n) => n.key === "filtersButton");
+      assert.equal(button.labelText, "Filtros", "a labelled button right under the slider");
+      assert.deepEqual(button.onPressed, { ui: [{ open: SHEET }] });
       const r = kit.checkScreenTree(fold(tree), lang, undefined, { apiVersion: 30, settings: SETTINGS });
       assert.deepEqual(r.dropped, [], `${device}/${lang}`);
       const answer = await s.screenEvent({ name: "applyFilters", state: { inputs: { fType: "animes", fGenres: ["comedia"] } } });

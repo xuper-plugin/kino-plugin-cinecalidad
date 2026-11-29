@@ -1,4 +1,4 @@
-// std 1.11.1 — the standard screen of the xuper-plugin site plugins (golden copy: C:\dev\xuper-plugin\_standard\src\std).
+// std 1.11.2 — the standard screen of the xuper-plugin site plugins (golden copy: C:\dev\xuper-plugin\_standard\src\std).
 // Copy this folder as it is into a plugin's src/std/; a change goes to the golden copy first, then to every plugin.
 //
 // It paints at once from what is kept, then fills each tab as the source answers:
@@ -49,9 +49,10 @@ const DEFAULT_TABS = [{ id: "inicio", label: "Inicio", labelEn: "Home" }];
  * runs a timer of its own while it answers one.
  * `searchHere` (std 1.7.0, Da-Video): `{ sources: async () => [{ repo, name }], searchIn: async (q, repos) => [{ repo, name, ok,
  * items }] }`: the bar's search opens a results page here (one rail per source, as each answers) instead of Kino's search.
- * `extras` (std 1.11.0, CineCalidad): `{ actions?: (ctx) => nodes, nodes?: (ctx) => nodes, events?: { name: async (ev) => answer } }`
- * beside the tabs: its own bar buttons (before the settings gear), nodes added to the page (pop-ups declared in the tree, which a
- * local `{ open: key }` ui operation opens at once) and its own events (never one of std's names).
+ * `extras` (std 1.11.0, CineCalidad): `{ actions?: (ctx) => nodes, top?: (ctx) => nodes, nodes?: (ctx) => nodes, events?: { name:
+ * async (ev) => answer } }` beside the tabs: its own bar buttons (before the settings gear), nodes right under the slider before
+ * the rails (std 1.11.2), nodes added to the page (pop-ups declared in the tree, which a local `{ open: key }` ui operation
+ * opens at once) and its own events (never one of std's names).
  * `nameStyle` (std 1.11.1): the bar's name style, one of Kino's text styles or a per-size map (`{ compact: "h5", expanded:
  * "h4" }`); default "h4". The name always takes one line.
  * `titleOf(card)` / `typeOf(card)`: the title and type TMDB is asked for (optional). `tmdbPictures`: TMDB's poster on the cards
@@ -220,7 +221,8 @@ export function makeStandardScreen({ kino, name, nameEn, nameStyle = null, logo 
     }
     const x = { ...c, state: st };
     return browseView(cfg, { tab, data, recent: meta.dress(recentOf(readKeys(), loaded)), pending, failed: !!(st.failed && st.failed[tab]), searching, device,
-      ownActions: extras && extras.actions ? extras.actions(x) || [] : [], ownNodes: extras && extras.nodes ? extras.nodes(x) || [] : [] });
+      ownActions: extras && extras.actions ? extras.actions(x) || [] : [], ownNodes: extras && extras.nodes ? extras.nodes(x) || [] : [],
+      ownTop: extras && extras.top ? extras.top(x) || [] : [] });
   }
 
   /** The tab whose load Kino cut short last time (its mark outlived any call), cleared once read; else null. */

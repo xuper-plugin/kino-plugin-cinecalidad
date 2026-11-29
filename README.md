@@ -18,7 +18,7 @@ En Kino: **Ajustes ▸ Plugins ▸ Agregar**, y pega:
 xuper-plugin/kino-plugin-cinecalidad
 ```
 
-No aparece en la búsqueda de plugins de Kino: se instala con esa dirección.
+También aparece en la búsqueda de plugins de Kino.
 
 Kino pide tres permisos en rojo: *abrir páginas web ocultas para encontrar el video*, *reproducir video desde cualquier
 servidor que indique* y *conectarse a cualquier servidor público* (solo https, nunca tu red local). Hacen falta para
@@ -35,7 +35,7 @@ mientras falte, la pantalla de CineCalidad muestra el botón para instalarlo y n
   - un **destacado con slides** arriba (fondo ancho, sinopsis y botón para abrir la ficha);
   - siete pestañas, de hasta ocho filas cada una: *Inicio*, *Películas*, *Series*, *Animes*, *Géneros*, *Plataformas* y
     *Años*;
-  - **Filtros** en la barra: una hoja con tipo, géneros, año (desde 1950), plataformas, idiomas, países y calidad, que se
+  - **Filtros**, un botón justo debajo del destacado: abre una hoja con tipo, géneros, año (desde 1950), plataformas, idiomas, países y calidad, que se
     combinan entre sí (por ejemplo *Películas · Terror · 2024 · Netflix*); «Ver resultados» abre la lista de Kino con más
     páginas;
   - la búsqueda y los **Ajustes** con el estado de los dos sitios.
@@ -88,7 +88,7 @@ src/
   plugin.js     las funciones que Kino llama (solo reexporta)
   screen.js     la pantalla propia: la pantalla estándar (std/) con las pestañas, el destacado y los filtros
   filters.js    la hoja de Filtros y la lista que abre «Ver resultados»
-  std/          la pantalla estándar de los plugins de xuper-plugin (copia de _standard, versión 1.11.1)
+  std/          la pantalla estándar de los plugins de xuper-plugin (copia de _standard, versión 1.11.2)
   terms.js      géneros, plataformas, idiomas, países y calidades por los que se agrupa
   years.js      los años que se listan
   logo.js       el ícono como dirección data: para la barra
@@ -124,13 +124,13 @@ A [Kino](https://github.com/kinotvapp/kino-light) plugin for Latin American Span
 [CineCalidad](https://www.cinecalidad.am/). Unofficial: the catalog and the videos belong to the site and their hosts;
 this plugin only lists and opens them inside Kino.
 
-**Install:** in Kino, **Settings ▸ Plugins ▸ Add**, and paste `xuper-plugin/kino-plugin-cinecalidad` (it is not listed in
+**Install:** in Kino, **Settings ▸ Plugins ▸ Add**, and paste `xuper-plugin/kino-plugin-cinecalidad` (it is also in
 Kino's plugin search). Kino asks for three permissions shown in red: hidden web pages to find the video, video from any
 server, and any public server (https only, never your home network). It needs the **Kino Resolver** plugin, like the
 author's other plugins: while it is missing, CineCalidad's screen offers to install it and nothing plays.
 
 **Its own screen** (xuper-plugin's standard screen, Kino 0.9.91 or newer): a hero with slides, seven tabs (Inicio,
-Movies, Series, Anime, Genres, Platforms, Years) and a **Filters** sheet in the bar that combines type, genres, year
+Movies, Series, Anime, Genres, Platforms, Years) and a **Filters** button under the slider whose sheet combines type, genres, year
 (back to 1950), platforms, languages, countries and quality; «Show results» opens Kino's own paged list. Kino's Home gets
 eleven rows.
 

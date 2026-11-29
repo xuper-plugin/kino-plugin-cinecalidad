@@ -520,6 +520,21 @@ test("std 1.11.0 extras: own bar buttons, own nodes (a declared sheet) and own e
   assert.notDeepEqual(await s.screenEvent({ name: "tab", value: "b", state }), { go: { close: true } });
 });
 
+test("std 1.11.2 extras.top: the plugin's nodes right under the slider, before the rails; the bar keeps std's buttons", async () => {
+  const s = make({
+    needsResolver: false,
+    extras: { top: () => [{ type: "Button", key: "filtersButton", variant: "secondary", icon: "filter_list", labelText: "Filtros", labelTextEn: "Filters", onPressed: { ui: [{ open: "x" }] } }] },
+  });
+  const state = await loaded(s);
+  const tree = await s.screen({ state, device: "phone", installed });
+  assert.deepEqual(tree.appBar.actions.map((a) => a.icon), ["search", "settings"]);
+  const scroll = nodes(tree.body).find((n) => n.type === "SingleChildScrollView");
+  const [banner, column] = scroll.children;
+  assert.ok(banner.type === "PageView" || banner.type === "heroCard", "the slider stays first, edge to edge");
+  assert.equal(column.children[0].key, "filtersButton");
+  assert.equal(column.children[1].type, "titleRail");
+});
+
 test("std 1.11.1: the bar's name takes one line, h4 by default or the plugin's nameStyle", async () => {
   const plain = nodes((await make().screen({ state: {}, device: "phone", installed })).appBar.title).find((n) => n.key === "name");
   assert.equal(plain.style, "h4");
