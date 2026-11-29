@@ -1,3 +1,5 @@
+<img src="icon.png" alt="CineCalidad" width="112" align="right">
+
 # CineCalidad para Kino
 
 *[English below](#english)*
