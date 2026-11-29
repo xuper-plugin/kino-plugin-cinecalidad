@@ -1,6 +1,6 @@
 // The plugin's own screen: the standard xuper-plugin screen (src/std) with CineCalidad's tabs, its slider and the filters
-// sheet. CineCalidad plays without kino-resolver too (the hidden browser captures what the resolver cannot read, or
-// everything while it is missing), so the screen is never the resolver's install gate.
+// sheet. Like every resolver-consumer plugin of this author, it plays only with kino-resolver installed (resolve() refuses
+// meanwhile), so while the resolver is missing the screen is its install gate.
 import { makeStandardScreen } from "./std/index.js";
 import { LOGO, LOGO_ASPECT } from "./logo.js";
 import { screenTabs, screenTab } from "./catalog.js";
@@ -8,7 +8,9 @@ import { filtersButton, filtersSheet, applyFilters } from "./filters.js";
 
 let std = null;
 const standard = () => (std ??= makeStandardScreen({
-  kino, name: "CineCalidad", logo: LOGO, logoAspect: LOGO_ASPECT, needsResolver: false, hasSettings: true,
+  kino, name: "CineCalidad", logo: LOGO, logoAspect: LOGO_ASPECT, needsResolver: true, hasSettings: true,
+  // The bar holds four buttons (search, filters, settings and the back arrow): a smaller name keeps it on one line on a phone.
+  nameStyle: { compact: "h5", expanded: "h4" },
   tabs: screenTabs(),
   loadTab: (tab) => screenTab(tab),
   extras: {

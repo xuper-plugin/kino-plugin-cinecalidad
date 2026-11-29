@@ -1,8 +1,9 @@
 // Playing a movie or an episode. Its servers come from cinecalidad.am (the page's player buttons, whose data-option
 // holds the embed before the site's JavaScript swaps it) or, when .am is down or lacks the title, from
-// cinecalidad.org's player API: the same embeds. Each embed goes first to the shared kino-resolver through its door
-// (kino.plugins.call: Vimeos comes back as a direct HLS address); when the resolver is missing, cannot read the host
-// (Videoapp) or finds nothing, the embed is captured in Kino's hidden browser.
+// cinecalidad.org's player API: the same embeds. Nothing plays without kino-resolver installed (the screen is its install
+// gate meanwhile). Each embed goes first to the resolver through its door (kino.plugins.call: Vimeos comes back as a
+// direct HLS address); when the resolver cannot read the host (Videoapp) or finds nothing, the embed is captured in
+// Kino's hidden browser.
 //
 // The first server that plays is the stream; the rest are lazy copies c:<ref>@<a|o><index> (a = .am, o = .org, so a
 // copy is looked up on the site that listed it).
@@ -41,6 +42,17 @@ const isHls = (s) => s.kind === "hls" || /\.m3u8(\?|$)/i.test(s.url);
 /** An HLS copy first, else the first with an address. */
 export function pickBest(streams) {
   return streams.find((s) => s && s.url && isHls(s)) || streams.find((s) => s && s.url) || null;
+}
+
+/** True when kino-resolver answers through its door: only provider_missing means it is not installed. */
+async function resolverInstalled() {
+  if (!kino.plugins || typeof kino.plugins.call !== "function") return false;
+  try {
+    await kino.plugins.call("resolver", "normalizeHost", { url: "https://probe.invalid/" });
+    return true;
+  } catch (e) {
+    return (e && e.code) !== "provider_missing";
+  }
 }
 
 async function viaResolver(url, referer) {
@@ -91,6 +103,8 @@ export async function resolve(ref) {
   const only = copy ? Number(copy[3]) : null;
   const r = parseRef(base);
   if (!r || r.kind === "series") throw kino.error("not_found", "not playable: " + base, { userMessage: t("notFound") });
+  // Like every resolver-consumer plugin of this author: no resolver, no play (the screen is its install gate meanwhile).
+  if (!(await resolverInstalled())) throw kino.error("unavailable", "resolver missing", { userMessage: t("needResolver") });
   let servers;
   let letter;
   if (copy) {

@@ -1,7 +1,7 @@
 {
   "id": "cinecalidad",
   "name": "CineCalidad",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "apiVersion": 30,
   "entry": "plugin.js",
   "icon": "icon.png",
@@ -47,13 +47,54 @@
       "repo": "xuper-plugin/kino-plugin-kino-resolver",
       "door": "resolver",
       "calls": [
-        "resolve"
+        "resolve",
+        "normalizeHost"
       ]
     }
   },
   "recommends": [
     "xuper-plugin/kino-plugin-kino-resolver"
   ],
+  "provides": {
+    "catalog": {
+      "summary": "Titles this plugin finds, for the author's other plugins",
+      "calls": {
+        "search": {
+          "in": {
+            "q": "string",
+            "type": "string?",
+            "tmdb": "number?"
+          },
+          "out": "Item[]"
+        },
+        "episodes": {
+          "in": {
+            "ref": "string"
+          },
+          "out": "Episode[]"
+        }
+      },
+      "types": {
+        "Item": {
+          "id": "string",
+          "ref": "string",
+          "title": "string",
+          "kind": "string",
+          "poster": "string?",
+          "backdrop": "string?",
+          "year": "string?",
+          "overview": "string?",
+          "tmdb": "number?"
+        },
+        "Episode": {
+          "season": "number",
+          "number": "number",
+          "ref": "string",
+          "title": "string?"
+        }
+      }
+    }
+  },
   "settings": [
     {
       "key": "siteStatus",
@@ -85,6 +126,6 @@
   },
   "signature": {
     "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    "value": "a0a07e8ce6c324cbaccda937a1efb0c4cde08b8e33f761f8b8b87058da1064b0427c7a0870bf36d3eecdabb95cb0ae611c26ef19d53c6d00d26025381f75290e"
+    "value": "62e7fce72665c12a89a8b00d2e0f488a0211343fefe80920f204afe07b0ec171357ad14324c02bc8736055e2ca1117c9f98aafffd65541a4ccfa1ae4273d5e03"
   }
 }

@@ -520,6 +520,14 @@ test("std 1.11.0 extras: own bar buttons, own nodes (a declared sheet) and own e
   assert.notDeepEqual(await s.screenEvent({ name: "tab", value: "b", state }), { go: { close: true } });
 });
 
+test("std 1.11.1: the bar's name takes one line, h4 by default or the plugin's nameStyle", async () => {
+  const plain = nodes((await make().screen({ state: {}, device: "phone", installed })).appBar.title).find((n) => n.key === "name");
+  assert.equal(plain.style, "h4");
+  assert.equal(plain.maxLines, 1);
+  const small = nodes((await make({ nameStyle: { compact: "h5", expanded: "h4" } }).screen({ state: {}, device: "phone", installed })).appBar.title).find((n) => n.key === "name");
+  assert.deepEqual(small.style, { compact: "h5", expanded: "h4" });
+});
+
 test("page.every: the page's own timer, only while it asks for one", async () => {
   const s = make({ needsResolver: false, page: { view: () => [], every: ({ state }) => (state.busy ? { ms: 3000, event: "refresh" } : null), events: { refresh: async () => ({ state: { busy: false } }) } } });
   assert.deepEqual((await s.screen({ state: { busy: true }, device: "phone", installed })).every, { ms: 3000, event: "refresh" });

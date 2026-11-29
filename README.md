@@ -24,8 +24,8 @@ Kino pide tres permisos en rojo: *abrir páginas web ocultas para encontrar el v
 servidor que indique* y *conectarse a cualquier servidor público* (solo https, nunca tu red local). Hacen falta para
 Videoapp, que arma su video con JavaScript, y para los servidores que cambian de dominio.
 
-Funciona mejor con el plugin **Resolver** (`xuper-plugin/kino-plugin-kino-resolver`), que Kino recomienda al instalar:
-abre Vimeos directo, sin página oculta.
+Necesita el plugin **Kino Resolver** (`xuper-plugin/kino-plugin-kino-resolver`), como los demás plugins de xuper-plugin:
+mientras falte, la pantalla de CineCalidad muestra el botón para instalarlo y no reproduce nada.
 
 ## Qué trae
 
@@ -51,6 +51,8 @@ abre Vimeos directo, sin página oculta.
   subtituladas; títulos de México, España, Colombia, Argentina, Corea del Sur y Japón; en 4K; y diez géneros.
 - **Búsqueda**, **ficha** de película con sinopsis, géneros, nota y su id de TMDB, y **temporadas y episodios** con imagen.
 - **Sitio de respaldo**: si cinecalidad.am no responde, todo sale de cinecalidad.org (ver abajo).
+- **Da-Video** busca también aquí (la puerta `catalog`: búsqueda y episodios) y abre y reproduce lo que encuentra en
+  CineCalidad.
 
 ## Sitio de respaldo
 
@@ -71,7 +73,7 @@ responde, viene vacío o no tiene el título; tras una caída deja de esperar a 
 
 | Servidor | Cómo se abre |
 | --- | --- |
-| Vimeos | el Resolver lo lee y devuelve el HLS directo; sin Resolver, la página oculta de Kino |
+| Vimeos | el Resolver lo lee y devuelve el HLS directo: 480p y 720p, audio español e inglés (se eligen en *Servidor y calidad* y *Audio y subtítulos*) |
 | Videoapp | la página oculta de Kino (`kino.browser.capture`) |
 
 Kino abre el primero que funcione y deja los demás en el menú **Servidor**.
@@ -86,7 +88,7 @@ src/
   plugin.js     las funciones que Kino llama (solo reexporta)
   screen.js     la pantalla propia: la pantalla estándar (std/) con las pestañas, el destacado y los filtros
   filters.js    la hoja de Filtros y la lista que abre «Ver resultados»
-  std/          la pantalla estándar de los plugins de xuper-plugin (copia de _standard, versión 1.11.0)
+  std/          la pantalla estándar de los plugins de xuper-plugin (copia de _standard, versión 1.11.1)
   terms.js      géneros, plataformas, idiomas, países y calidades por los que se agrupa
   years.js      los años que se listan
   logo.js       el ícono como dirección data: para la barra
@@ -124,8 +126,8 @@ this plugin only lists and opens them inside Kino.
 
 **Install:** in Kino, **Settings ▸ Plugins ▸ Add**, and paste `xuper-plugin/kino-plugin-cinecalidad` (it is not listed in
 Kino's plugin search). Kino asks for three permissions shown in red: hidden web pages to find the video, video from any
-server, and any public server (https only, never your home network). Install the recommended **Resolver** plugin too: it
-opens Vimeos directly.
+server, and any public server (https only, never your home network). It needs the **Kino Resolver** plugin, like the
+author's other plugins: while it is missing, CineCalidad's screen offers to install it and nothing plays.
 
 **Its own screen** (xuper-plugin's standard screen, Kino 0.9.91 or newer): a hero with slides, seven tabs (Inicio,
 Movies, Series, Anime, Genres, Platforms, Years) and a **Filters** sheet in the bar that combines type, genres, year

@@ -5,6 +5,7 @@ var TEXTS = {
     notFound: "No encontramos ese t\xEDtulo en CineCalidad.",
     noEpisodes: "Esta serie todav\xEDa no tiene episodios en CineCalidad.",
     noStreams: "Ning\xFAn servidor de este t\xEDtulo respondi\xF3. Prueba otro t\xEDtulo o int\xE9ntalo m\xE1s tarde.",
+    needResolver: "Para reproducir, abre CineCalidad desde el men\xFA e instala el motor de reproducci\xF3n que te pedir\xE1.",
     tabHome: "Inicio",
     rowLatest: "Reci\xE9n agregadas",
     rowMovies: "Pel\xEDculas",
@@ -97,6 +98,7 @@ var TEXTS = {
     notFound: "We could not find that title on CineCalidad.",
     noEpisodes: "This series has no episodes on CineCalidad yet.",
     noStreams: "None of this title's servers answered. Try another title or try again later.",
+    needResolver: "To play, open CineCalidad from the menu and install the playback engine it asks for.",
     tabHome: "Home",
     rowLatest: "Recently added",
     rowMovies: "Movies",
@@ -1161,7 +1163,9 @@ function brand(cfg) {
     crossAxisAlignment: "center",
     children: [
       ...cfg.logo ? [{ type: "Image", key: "logo", url: cfg.logo, aspect: cfg.logoAspect || "1:1", fit: "contain", h: 32, alt: cfg.name, altEn: cfg.nameEn || cfg.name }] : [],
-      { type: "Text", key: "name", style: "h4", text: cfg.name, textEn: cfg.nameEn || cfg.name }
+      // std 1.11.1: one line, never wrapped under the bar's buttons; `nameStyle` (Kino's text styles, per size class) for a
+      // long name or a bar with more buttons.
+      { type: "Text", key: "name", style: cfg.nameStyle || "h4", maxLines: 1, text: cfg.name, textEn: cfg.nameEn || cfg.name }
     ]
   };
 }
@@ -1484,8 +1488,8 @@ function snapshotRows(text, tab, now = Date.now()) {
   return o.rows;
 }
 var lastSource = null;
-function makeStandardScreen({ kino: kino2, name, nameEn, logo = null, logoAspect = "1:1", needsResolver, hasSettings, tabs, loadTab, homeKey = null, titleOf: titleOf3, typeOf, tmdbPictures = false, imageHeaders = null, searchHere = null, page = null, extras = null, barSearch = true, backArrow = true, snapshot = null }) {
-  const cfg = { name, nameEn, logo, logoAspect, imageHeaders, hasSettings: !!hasSettings, barSearch: barSearch !== false, backArrow: backArrow !== false, tabs: Array.isArray(tabs) && tabs.length > 0 ? tabs : DEFAULT_TABS };
+function makeStandardScreen({ kino: kino2, name, nameEn, nameStyle = null, logo = null, logoAspect = "1:1", needsResolver, hasSettings, tabs, loadTab, homeKey = null, titleOf: titleOf3, typeOf, tmdbPictures = false, imageHeaders = null, searchHere = null, page = null, extras = null, barSearch = true, backArrow = true, snapshot = null }) {
+  const cfg = { name, nameEn, nameStyle, logo, logoAspect, imageHeaders, hasSettings: !!hasSettings, barSearch: barSearch !== false, backArrow: backArrow !== false, tabs: Array.isArray(tabs) && tabs.length > 0 ? tabs : DEFAULT_TABS };
   const TAB_IDS = cfg.tabs.map((t2) => t2.id);
   lastSource = { tabs: cfg.tabs, loadTab, titleOf: titleOf3, typeOf };
   async function fromSnapshot(tab) {
@@ -1922,8 +1926,10 @@ var standard = () => std ?? (std = makeStandardScreen({
   name: "CineCalidad",
   logo: LOGO,
   logoAspect: LOGO_ASPECT,
-  needsResolver: false,
+  needsResolver: true,
   hasSettings: true,
+  // The bar holds four buttons (search, filters, settings and the back arrow): a smaller name keeps it on one line on a phone.
+  nameStyle: { compact: "h5", expanded: "h4" },
   tabs: screenTabs(),
   loadTab: (tab) => screenTab(tab),
   extras: {
@@ -1974,6 +1980,15 @@ var isHls = (s) => s.kind === "hls" || /\.m3u8(\?|$)/i.test(s.url);
 function pickBest(streams) {
   return streams.find((s) => s && s.url && isHls(s)) || streams.find((s) => s && s.url) || null;
 }
+async function resolverInstalled() {
+  if (!kino.plugins || typeof kino.plugins.call !== "function") return false;
+  try {
+    await kino.plugins.call("resolver", "normalizeHost", { url: "https://probe.invalid/" });
+    return true;
+  } catch (e) {
+    return (e && e.code) !== "provider_missing";
+  }
+}
 async function viaResolver(url, referer) {
   if (!kino.plugins || typeof kino.plugins.call !== "function") return { streams: [], error: "no_protocol" };
   try {
@@ -2016,6 +2031,7 @@ async function resolve(ref) {
   const only = copy ? Number(copy[3]) : null;
   const r = parseRef(base);
   if (!r || r.kind === "series") throw kino.error("not_found", "not playable: " + base, { userMessage: t("notFound") });
+  if (!await resolverInstalled()) throw kino.error("unavailable", "resolver missing", { userMessage: t("needResolver") });
   let servers3;
   let letter;
   if (copy) {
@@ -2054,12 +2070,81 @@ async function settingsStatus() {
   const [siteStatus, backupStatus] = await Promise.all([status(), status2()]);
   return { siteStatus, backupStatus };
 }
+
+// src/std/catalog.js
+var CATALOG_MAX = 40;
+var CATALOG_EPISODES_MAX = 500;
+var OVERVIEW_MAX2 = 300;
+var HTTPS3 = /^https:\/\//;
+function catalogItems(found2) {
+  const out = [];
+  const list3 = Array.isArray(found2) ? found2 : found2 && Array.isArray(found2.items) ? found2.items : [];
+  for (const it of list3) {
+    if (out.length >= CATALOG_MAX) break;
+    if (!it || typeof it.id !== "string" || !it.id || typeof it.ref !== "string" || !it.ref || typeof it.title !== "string" || !it.title) continue;
+    const item = { id: it.id, ref: it.ref, title: it.title, kind: typeof it.kind === "string" && it.kind ? it.kind : "movie" };
+    if (typeof it.poster === "string" && HTTPS3.test(it.poster)) item.poster = it.poster;
+    if (typeof it.backdrop === "string" && HTTPS3.test(it.backdrop)) item.backdrop = it.backdrop;
+    if (it.year !== void 0 && it.year !== null && String(it.year)) item.year = String(it.year);
+    if (typeof it.overview === "string" && it.overview.trim()) item.overview = it.overview.trim().slice(0, OVERVIEW_MAX2);
+    const tmdb = it.ids && Number.isInteger(it.ids.tmdb) ? it.ids.tmdb : Number.isInteger(it.tmdb) ? it.tmdb : 0;
+    if (tmdb > 0) item.tmdb = tmdb;
+    out.push(item);
+  }
+  return out;
+}
+function catalogQuery(arg) {
+  const q = String(arg && arg.q || "").trim().slice(0, 200);
+  const type = arg && (arg.type === "movie" || arg.type === "series") ? arg.type : "any";
+  const tmdbId = arg && Number.isInteger(arg.tmdb) && arg.tmdb > 0 ? arg.tmdb : 0;
+  return { q, type, season: 0, episode: 0, tmdbId, year: 0, originalTitle: "", altTitles: [], cursor: null };
+}
+function catalogDoor(search4) {
+  return async (arg) => {
+    const query = catalogQuery(arg);
+    if (!query.q) return [];
+    return catalogItems(await search4(query));
+  };
+}
+function wholeNumber(v) {
+  if (Number.isInteger(v)) return v;
+  if (typeof v === "string" && /^\s*\d+\s*$/.test(v)) return parseInt(v, 10);
+  return null;
+}
+function catalogEpisodes(list3) {
+  const rows = Array.isArray(list3) ? list3 : list3 && Array.isArray(list3.episodes) ? list3.episodes : [];
+  const out = [];
+  for (const e of rows) {
+    if (!e) continue;
+    const number = wholeNumber(e.number);
+    if (number === null || number < 1 || typeof e.ref !== "string" || !e.ref) continue;
+    const season = e.season === void 0 || e.season === null ? 1 : wholeNumber(e.season);
+    if (season === null || season < 0) continue;
+    const row = { season, number, ref: e.ref };
+    if (typeof e.title === "string" && e.title) row.title = e.title;
+    out.push(row);
+  }
+  return out.length > CATALOG_EPISODES_MAX ? out.slice(-CATALOG_EPISODES_MAX) : out;
+}
+function catalogEpisodesDoor(episodes4) {
+  return async (arg) => {
+    const ref = arg && typeof arg.ref === "string" ? arg.ref.trim() : "";
+    if (!ref) return [];
+    return catalogEpisodes(await episodes4(ref));
+  };
+}
+
+// src/doors.js
+var proto_catalog_search = catalogDoor(search3);
+var proto_catalog_episodes = catalogEpisodesDoor(episodes3);
 export {
   browse,
   categories,
   details3 as details,
   episodes3 as episodes,
   home,
+  proto_catalog_episodes,
+  proto_catalog_search,
   resolve,
   screen,
   screenEvent,

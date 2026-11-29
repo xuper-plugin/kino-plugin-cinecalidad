@@ -3,3 +3,4 @@ export { home, section, categories, browse, search, details, episodes } from "./
 export { resolve } from "./play.js";
 export { settingsStatus } from "./settings.js";
 export { screen, screenEvent } from "./screen.js";
+export { proto_catalog_search, proto_catalog_episodes } from "./doors.js";
