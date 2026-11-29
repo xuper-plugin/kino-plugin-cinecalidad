@@ -1,554 +1,576 @@
-// @ts-check
-/// <reference path="./kino.d.ts" />
-// CineCalidad: Spanish-language movies and series from cinecalidad.am (mirror: cinecalidad.org).
-// HTML scraper — no API, no login needed. The site uses the DooPlay WordPress theme.
-// Resolution: resolver plugin (kino.plugins.call) first, kino.browser.capture as fallback.
-//
-// Refs:
-//   m:{slug}                       — movie  → /ver-pelicula/{slug}/
-//   s:{slug}                       — series → /ver-serie/{slug}/
-//   e:{series-slug}:{season}:{ep}  — episode → /ver-el-episodio/{slug}-{s}x{e}/
-//   lazy:{urlencode(embedUrl)}      — alternative server, resolved on demand
-//
-// Read top to bottom: 1. texts  2. settings  3. http  4. parsers
-//                     5. home/section/browse/categories/search/details/episodes/resolve  6. settings form
-
-// ---- 1. texts ----
-
-const T = {
+// src/i18n.js
+var TEXTS = {
   es: {
-    noStreams: "No hay fuentes disponibles para este título ahora.",
-    siteDown: "No se pudo conectar con CineCalidad. Revisa tu conexión.",
-    notFound: "No encontramos ese título.",
-    recentMovies: "Películas recientes",
-    recentSeries: "Series recientes",
-    needBrowser: "CineCalidad necesita permiso para abrir páginas ocultas. Apruébalo en sus ajustes.",
-    movies: "Películas",
-    series: "Series",
-    action: "Acción", adventure: "Aventura", comedy: "Comedia", drama: "Drama",
-    horror: "Terror", scifi: "Ciencia ficción", romance: "Romance", animation: "Animación",
-    thriller: "Suspenso", family: "Familia", crime: "Crimen", fantasy: "Fantasía",
-    mystery: "Misterio", western: "Western", music: "Música", history: "Historia",
-    connected: "conectado", unreachable: "sin respuesta",
-    clearCache: "Caché limpiada.",
+    siteDown: "No pudimos abrir CineCalidad. Revisa tu conexi\xF3n e int\xE9ntalo de nuevo.",
+    notFound: "No encontramos ese t\xEDtulo en CineCalidad.",
+    noEpisodes: "Esta serie todav\xEDa no tiene episodios en CineCalidad.",
+    noStreams: "Ning\xFAn servidor de este t\xEDtulo respondi\xF3. Prueba otro t\xEDtulo o int\xE9ntalo m\xE1s tarde.",
+    tabHome: "Inicio",
+    rowLatest: "Reci\xE9n agregadas",
+    rowMovies: "Pel\xEDculas",
+    rowSeries: "Series",
+    rowReleases: "Estrenos {year}",
+    homeLatest: "Reci\xE9n agregadas en CineCalidad",
+    homeSeries: "Series en CineCalidad",
+    allMovies: "Todas las pel\xEDculas",
+    allSeries: "Todas las series",
+    lastEpisode: "T{s} E{e}",
+    statusOk: "Responde ({ms} ms)",
+    statusHttp: "Responde con error {code}",
+    statusDown: "No responde",
+    genre_action: "Acci\xF3n",
+    genre_animation: "Animaci\xF3n",
+    genre_adventure: "Aventura",
+    genre_war: "B\xE9lica",
+    genre_scifi: "Ciencia ficci\xF3n",
+    genre_comedy: "Comedia",
+    genre_crime: "Crimen",
+    genre_documentary: "Documental",
+    genre_drama: "Drama",
+    genre_family: "Familia",
+    genre_fantasy: "Fantas\xEDa",
+    genre_history: "Historia",
+    genre_mystery: "Misterio",
+    genre_music: "M\xFAsica",
+    genre_romance: "Romance",
+    genre_thriller: "Suspenso",
+    genre_horror: "Terror",
+    genre_marvel: "Universo Marvel",
+    genre_dc: "DC Comics"
   },
   en: {
-    noStreams: "No streams available for this title right now.",
-    siteDown: "Could not reach CineCalidad. Check your connection.",
-    notFound: "We could not find that title.",
-    recentMovies: "Recent movies",
-    recentSeries: "Recent series",
-    needBrowser: "CineCalidad needs permission to open hidden pages. Approve it in its settings.",
-    movies: "Movies",
-    series: "Series",
-    action: "Action", adventure: "Adventure", comedy: "Comedy", drama: "Drama",
-    horror: "Horror", scifi: "Sci-fi", romance: "Romance", animation: "Animation",
-    thriller: "Thriller", family: "Family", crime: "Crime", fantasy: "Fantasy",
-    mystery: "Mystery", western: "Western", music: "Music", history: "History",
-    connected: "connected", unreachable: "unreachable",
-    clearCache: "Cache cleared.",
-  },
-};
-
-const isEs = () => !String(kino.language || "").toLowerCase().startsWith("en");
-function t(key) { return (isEs() ? T.es : T.en)[key] || T.es[key] || key; }
-
-// ---- 2. settings ----
-
-function cfg(key, fallback) {
-  try {
-    const v = kino.config.get(key);
-    return (v === null || v === undefined || v === "") ? fallback : v;
-  } catch { return fallback; }
-}
-
-function baseUrl() {
-  return String(cfg("mirror", "am")) === "org"
-    ? "https://cinecalidad.org"
-    : "https://www.cinecalidad.am";
-}
-
-// ---- 3. http ----
-
-const UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
-
-async function fetchHtml(url, { timeoutMs = 14000 } = {}) {
-  let r;
-  try {
-    r = await kino.fetch(url, { headers: { "User-Agent": UA }, timeoutMs });
-  } catch {
-    throw kino.error("unavailable", "fetch " + url, { userMessage: t("siteDown") });
+    siteDown: "We could not open CineCalidad. Check your connection and try again.",
+    notFound: "We could not find that title on CineCalidad.",
+    noEpisodes: "This series has no episodes on CineCalidad yet.",
+    noStreams: "None of this title's servers answered. Try another title or try again later.",
+    tabHome: "Home",
+    rowLatest: "Recently added",
+    rowMovies: "Movies",
+    rowSeries: "Series",
+    rowReleases: "{year} releases",
+    homeLatest: "Recently added on CineCalidad",
+    homeSeries: "Series on CineCalidad",
+    allMovies: "All movies",
+    allSeries: "All series",
+    lastEpisode: "S{s} E{e}",
+    statusOk: "Responding ({ms} ms)",
+    statusHttp: "Answers with error {code}",
+    statusDown: "Not responding",
+    genre_action: "Action",
+    genre_animation: "Animation",
+    genre_adventure: "Adventure",
+    genre_war: "War",
+    genre_scifi: "Science fiction",
+    genre_comedy: "Comedy",
+    genre_crime: "Crime",
+    genre_documentary: "Documentary",
+    genre_drama: "Drama",
+    genre_family: "Family",
+    genre_fantasy: "Fantasy",
+    genre_history: "History",
+    genre_mystery: "Mystery",
+    genre_music: "Music",
+    genre_romance: "Romance",
+    genre_thriller: "Thriller",
+    genre_horror: "Horror",
+    genre_marvel: "Marvel Universe",
+    genre_dc: "DC Comics"
   }
-  if (r.status === 404) throw kino.error("not_found", "404 " + url, { userMessage: t("notFound") });
-  if (!r.ok) throw kino.error("unavailable", "http " + r.status, { userMessage: t("siteDown") });
-  return r.text();
+};
+function lang() {
+  try {
+    return String(kino.lang || "es").slice(0, 2).toLowerCase() === "en" ? "en" : "es";
+  } catch (_) {
+    return "es";
+  }
+}
+function t(key, vars) {
+  const text = TEXTS[lang()] && TEXTS[lang()][key] || TEXTS.es[key] || key;
+  return vars ? text.replace(/\{(\w+)\}/g, (_, k) => vars[k] === void 0 ? "" : String(vars[k])) : text;
+}
+var TEXT_KEYS = { es: Object.keys(TEXTS.es), en: Object.keys(TEXTS.en) };
+
+// src/site.js
+var SITE = "https://www.cinecalidad.am";
+var UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
+var MEMO_MS = 6e4;
+var MEMO_MAX = 6;
+var memo = /* @__PURE__ */ new Map();
+async function getHtml(path, { timeoutMs = 12e3 } = {}) {
+  const url = /^https?:\/\//.test(path) ? path : SITE + path;
+  const hit = memo.get(url);
+  if (hit && Date.now() - hit.at < MEMO_MS) return hit.html;
+  let res;
+  try {
+    res = await kino.fetch(url, { headers: { "User-Agent": UA, Referer: SITE + "/" }, timeoutMs });
+  } catch (e) {
+    throw kino.error("unavailable", `fetch ${url}: ${e && e.code || e}`, { userMessage: t("siteDown") });
+  }
+  if (res.status === 404) throw kino.error("not_found", "404 " + url, { userMessage: t("notFound") });
+  if (!res.ok) throw kino.error("unavailable", `http ${res.status} ${url}`, { userMessage: t("siteDown") });
+  const html = await res.text();
+  memo.set(url, { at: Date.now(), html });
+  if (memo.size > MEMO_MAX) memo.delete(memo.keys().next().value);
+  return html;
+}
+var SLUG = "([A-Za-z0-9%._~-]{1,200})";
+var MOVIE = new RegExp(`^m:${SLUG}$`);
+var SERIES = new RegExp(`^s:${SLUG}$`);
+var EPISODE = new RegExp(`^e:${SLUG}$`);
+function titlePath(ref) {
+  const r = String(ref || "");
+  let m;
+  if (m = MOVIE.exec(r)) return `/ver-pelicula/${m[1]}/`;
+  if (m = SERIES.exec(r)) return `/ver-serie/${m[1]}/`;
+  if (m = EPISODE.exec(r)) return `/ver-el-episodio/${m[1]}/`;
+  return null;
 }
 
-// ---- 4. HTML parsers ----
-
-/**
- * Parse content cards from a listing or search page.
- * Real articles have id="post-N"; ad articles have class "naadb" and no post id.
- */
-function parseCards(html) {
-  const items = [];
-  const re = /<article\b([^>]+)>([\s\S]*?)<\/article>/g;
+// src/parse.js
+var ENTITIES = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+  hellip: "\u2026",
+  ndash: "\u2013",
+  mdash: "\u2014",
+  laquo: "\xAB",
+  raquo: "\xBB",
+  iexcl: "\xA1",
+  iquest: "\xBF",
+  lsquo: "\u2018",
+  rsquo: "\u2019",
+  ldquo: "\u201C",
+  rdquo: "\u201D",
+  aacute: "\xE1",
+  eacute: "\xE9",
+  iacute: "\xED",
+  oacute: "\xF3",
+  uacute: "\xFA",
+  ntilde: "\xF1",
+  uuml: "\xFC",
+  Aacute: "\xC1",
+  Eacute: "\xC9",
+  Iacute: "\xCD",
+  Oacute: "\xD3",
+  Uacute: "\xDA",
+  Ntilde: "\xD1",
+  Uuml: "\xDC"
+};
+function decode(s) {
+  return String(s || "").replace(/&(#[xX][0-9a-fA-F]+|#\d+|[A-Za-z]+);/g, (whole, e) => {
+    if (e[0] === "#") {
+      const n = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      return Number.isFinite(n) && n > 0 && n < 1114112 ? String.fromCodePoint(n) : whole;
+    }
+    return ENTITIES[e] === void 0 ? whole : ENTITIES[e];
+  });
+}
+function clean(s) {
+  return decode(String(s || "").replace(/<[^>]*>/g, " ")).replace(/\[\s*(…|\.\.\.)\s*\]/g, "").replace(/\s+/g, " ").trim();
+}
+function* each(re, text) {
+  const g = new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g");
   let m;
-  while ((m = re.exec(html)) !== null) {
+  while ((m = g.exec(text)) !== null) {
+    yield m;
+    if (m[0] === "") g.lastIndex++;
+  }
+}
+function first(text, ...patterns) {
+  for (const re of patterns) {
+    const m = re.exec(text);
+    if (m && m[1] !== void 0) return m[1];
+  }
+  return "";
+}
+function tmdbImage(url) {
+  return String(url || "").replace(/(\/t\/p\/[a-z0-9]+)\/{2,}/i, "$1/");
+}
+function runtimeOf(text) {
+  const m = /(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?/i.exec(String(text || "").trim());
+  const minutes = m ? Number(m[1] || 0) * 60 + Number(m[2] || 0) : 0;
+  return minutes >= 1 && minutes <= 1e3 ? minutes : 0;
+}
+function ratingOf(text) {
+  const r = parseFloat(text);
+  return Number.isFinite(r) && r > 0 && r <= 10 ? Math.round(r * 10) / 10 : 0;
+}
+function genresOf(fragment) {
+  const out = [];
+  for (const m of each(/\/genero-de-la-pelicula\/[^"/]+\/"[^>]*>([^<]+)</, fragment)) {
+    const g = clean(m[1]);
+    if (g && !out.includes(g)) out.push(g);
+  }
+  return out.slice(0, 5);
+}
+var CARD_LINK = /href="(?:https?:\/\/[^"/]+)?\/ver-(pelicula|serie)\/([A-Za-z0-9%._~-]{1,200})\/"/i;
+function fnv1a(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
+  return h.toString(16).padStart(8, "0");
+}
+function idOf(ref) {
+  const id = ref.replace(":", ".").replace(/%/g, "_");
+  return id.length <= 128 ? id : id.slice(0, 118) + "-" + fnv1a(ref);
+}
+function parseCards(html, badge2 = null) {
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const m of each(/<article\b([^>]*)>([\s\S]*?)<\/article>/, html)) {
     const attrs = m[1];
     const body = m[2];
-
-    // Filter: only articles with a numeric WordPress post id
-    if (!/id="post-\d+"/.test(attrs)) continue;
-
-    // Type from class: "item movies" or "item tvshows"
-    const typeM = /class="item (movies|tvshows)"/.exec(attrs);
-    if (!typeM) continue;
-    const kind = typeM[1] === "tvshows" ? "series" : "movie";
-
-    // Slug from href
-    const hrefM = /href="https?:\/\/[^"]+\/ver-(?:pelicula|serie)\/([\w-]+)\/"/i.exec(body);
-    if (!hrefM) continue;
-    const slug = hrefM[1];
+    if (/\bnaadb\b/.test(attrs)) continue;
+    const link = CARD_LINK.exec(body);
+    if (!link) continue;
+    const kind = link[1].toLowerCase() === "serie" ? "series" : "movie";
+    const slug = link[2];
+    if (slug === "page" || slug === "feed") continue;
     const ref = (kind === "series" ? "s:" : "m:") + slug;
-
-    // Title from in_title div or img alt
-    const titleM = /<div class="in_title">([^<]+)<\/div>/.exec(body)
-                || /<img[^>]+alt="([^"]+)"/.exec(body);
-    const title = (titleM ? titleM[1] : slug.replace(/-/g, " ")).trim();
-
-    // Poster from TMDB img (src or data-src)
-    const posterM = /(?:src|data-src)="(https:\/\/image\.tmdb\.org\/[^"]+)"/.exec(body);
-    const poster = posterM ? posterM[1] : undefined;
-
-    // Year
-    const yearM = /<p>((?:19|20)\d{2})<\/p>/.exec(body);
-    const year = yearM ? Number(yearM[1]) : undefined;
-
-    // Overview
-    const overviewM = /<p class="custom_synop">([^<]+)/.exec(body);
-    const overview = overviewM ? overviewM[1].trim() : undefined;
-
-    const item = { id: ref, ref, title, kind };
-    if (poster) item.poster = poster;
+    if (seen.has(ref)) continue;
+    const title = clean(first(
+      body,
+      /<div class="in_title">([\s\S]*?)<\/div>/,
+      /class="entry-title">([\s\S]*?)<\/(?:h2|div)>/,
+      /<img[^>]+alt="([^"]+)"/
+    ));
+    if (!title) continue;
+    seen.add(ref);
+    const item = { id: idOf(ref), ref, title, kind };
+    const poster = first(body, /data-src="(https:\/\/image\.tmdb\.org\/[^"]+)"/, /\ssrc="(https:\/\/image\.tmdb\.org\/[^"]+)"/);
+    if (poster) item.poster = tmdbImage(poster);
+    const year = first(body, /<p>\s*((?:19|20)\d{2})\s*<\/p>/, /class="year">\s*((?:19|20)\d{2})/);
     if (year) item.year = year;
-    if (overview) item.overview = overview.slice(0, 300);
-    items.push(item);
+    const overview = clean(first(body, /class="custom_synop">([\s\S]*?)<\/p>/, /class="entry-content">\s*<p>([\s\S]*?)<\/p>/));
+    if (overview) item.overview = overview;
+    const quality = clean(first(body, /class="squal">([\s\S]*?)<\/div>/));
+    if (quality) item.quality = quality;
+    const rating = ratingOf(first(body, /class="rating[^"]*">\s*<span>([\d.]+)</));
+    if (rating) item.rating = rating;
+    const minutes = runtimeOf(first(body, /class="duration">([^<]+)</));
+    if (minutes) item.runtimeMinutes = minutes;
+    const genres = genresOf(body);
+    if (genres.length) item.genres = genres;
+    if (kind === "series" && badge2) {
+      const s = first(body, /class="last-s">\D*(\d+)/);
+      const e = first(body, /class="last-ep">\D*(\d+)/);
+      if (s && e) item.badges = [badge2(Number(s), Number(e))];
+    }
+    out.push(item);
   }
-  return items;
+  return out;
 }
-
-/**
- * Parse embed server buttons from a title or episode page.
- * DooPlay stores embed URLs in li[data-option] before JS rewrites them.
- * Skips YouTube trailers.
- */
 function parseServers(html) {
-  const servers = [];
-  const liRe = /<li\b[^>]*>/g;
-  let lm;
-  while ((lm = liRe.exec(html)) !== null) {
-    const tag = lm[0];
-    if (!tag.includes("dooplay_player_option")) continue;
-    if (tag.includes("trailer")) continue;
-
-    const urlM = /data-option="([^"]+)"/.exec(tag);
-    if (!urlM) continue;
-    const url = urlM[1];
-    if (!url.startsWith("http") || url.includes("youtube.com") || url.includes("youtu.be")) continue;
-
-    // Server name: text content right after the opening tag, before any child tag
-    const start = lm.index + tag.length;
-    const end = html.indexOf("</li>", start);
-    const inner = end > start ? html.slice(start, Math.min(end, start + 150)) : "";
-    const name = inner.replace(/<[^>]+>/g, "").trim().split(/[\r\n ]/)[0].slice(0, 30) || "Servidor";
-
-    servers.push({ url, name });
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const m of each(/<li\b([^>]*\bdooplay_player_option\b[^>]*)>([\s\S]*?)<\/li>/, html)) {
+    const attrs = m[1];
+    if (/dooplay_player_option_trailer/.test(attrs)) continue;
+    const url = decode(first(attrs, /data-option="([^"]+)"/)).trim();
+    if (!/^https?:\/\//i.test(url) || /youtube\.com|youtu\.be/i.test(url) || seen.has(url)) continue;
+    seen.add(url);
+    const name = clean(m[2].replace(/<span[\s\S]*?<\/span>/g, "")) || hostName(url);
+    out.push({ url, name: name.slice(0, 40) });
   }
-  return servers;
+  return out;
+}
+function hostName(url) {
+  const host = first(url, /^https?:\/\/(?:www\.)?([^/:]+)/i);
+  const word = host.split(".")[0] || "Servidor";
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+function parseTitlePage(html) {
+  const info = {};
+  for (const m of each(/<h1[^>]*>([\s\S]*?)<\/h1>/, html)) {
+    const h = clean(m[1]);
+    if (h && !/^cinecalidad$/i.test(h)) {
+      info.title = h;
+      break;
+    }
+  }
+  const poster = first(html, /(?:data-src|\ssrc)="(https:\/\/image\.tmdb\.org\/t\/p\/w342\/[^"]+)"/);
+  if (poster) info.poster = tmdbImage(poster);
+  const overview = clean(first(html, /text-align:\s*justify;?">\s*<p>([\s\S]*?)<\/p>/));
+  if (overview) info.overview = overview;
+  const genreBlock = first(html, /<strong>G[ée]nero:?<\/strong>([\s\S]*?)<\/span>/);
+  const genres = genresOf(genreBlock);
+  if (genres.length) info.genres = genres;
+  const rating = ratingOf(first(html, /<b>\s*([\d.]+)\s*<\/b>\s*\/\s*10/));
+  if (rating) info.rating = rating;
+  const tmdb = Number(first(
+    html,
+    /videoapp\.[a-z]+\/e\/(?:movie|tv)\/(\d+)/i,
+    /\/ver-el-episodio\/tmdb-(\d+)-s\d+-e\d+\//i
+  )) || 0;
+  if (tmdb > 0) info.ids = { tmdb };
+  return info;
+}
+function parseEpisodes(html) {
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const m of each(/<li class="mark-[^"]*">([\s\S]*?)<\/li>/, html)) {
+    const body = m[1];
+    const num = /class="numerando">\s*S(\d+)\s*-\s*E(\d+)/i.exec(body);
+    const link = /href="[^"]*\/ver-el-episodio\/([A-Za-z0-9%._~-]{1,200})\/"[^>]*>([\s\S]*?)<\/a>/i.exec(body);
+    if (!num || !link) continue;
+    const season = Number(num[1]);
+    const number = Number(num[2]);
+    if (season < 1 || number < 1 || seen.has(season + "x" + number)) continue;
+    seen.add(season + "x" + number);
+    const ep = { season, number, ref: "e:" + link[1] };
+    const title = clean(link[2]);
+    if (title) ep.title = title;
+    const still = first(body, /data-src="(https:\/\/image\.tmdb\.org\/[^"]+)"/, /\ssrc="(https:\/\/image\.tmdb\.org\/[^"]+)"/);
+    if (still) ep.still = tmdbImage(still);
+    out.push(ep);
+  }
+  return out.sort((a, b) => a.season - b.season || a.number - b.number);
 }
 
-/**
- * Parse metadata from a detail page (movie or series).
- * DooPlay theme layout: title in <h1>, poster from TMDB img, overview in a long <p>.
- */
-function parseDetails(html, slug) {
-  // Title — the first <h1> that is not the site's brand name
-  const h1Re = /<h1[^>]*>([^<]{3,120})<\/h1>/g;
-  let title = slug.replace(/-/g, " ");
-  let hm;
-  while ((hm = h1Re.exec(html)) !== null) {
-    const c = hm[1].trim();
-    if (c.length > 3 && c !== "Cinecalidad" && !/cinecalidad/i.test(c)) { title = c; break; }
-  }
-
-  // Poster
-  const posterM = /(?:src|data-src)="(https:\/\/image\.tmdb\.org\/t\/p\/w342[^"]+)"/.exec(html);
-  const poster = posterM ? posterM[1] : undefined;
-
-  // Overview — paragraph with 80+ characters (the synopsis)
-  const overviewM = /<p>([^<]{80,})<\/p>/.exec(html);
-  const overview = overviewM ? overviewM[1].trim().slice(0, 800) : undefined;
-
-  // Rating from div.rating (TMDB score displayed on the page)
-  const ratingM = /<div[^>]+class="[^"]*rating[^"]*"[^>]*>([\d.]+)<\/div>/.exec(html);
-  const rating = ratingM ? parseFloat(ratingM[1]) : undefined;
-
-  // Year — from the release-year URL slug or year class
-  const yearM = /fecha-de-lanzamiento\/((?:19|20)\d{2})\//.exec(html)
-             || /class="[^"]*year[^"]*"[^>]*>((?:19|20)\d{2})/.exec(html);
-  const year = yearM ? Number(yearM[1]) : undefined;
-
-  // Genres from genre links
-  const genres = [];
-  const genreRe = /\/genero-de-la-pelicula\/[^/"]+\/"[^>]*>([^<]+)</g;
-  let gm;
-  while ((gm = genreRe.exec(html)) !== null) {
-    const g = gm[1].trim();
-    if (g && !genres.includes(g)) genres.push(g);
-  }
-
-  const d = { title };
-  if (poster) d.poster = poster;
-  if (overview) d.overview = overview;
-  if (rating && !isNaN(rating) && rating > 0) d.rating = Math.round(rating * 10) / 10;
-  if (year) d.year = year;
-  if (genres.length) d.genres = genres.slice(0, 5);
-  return d;
+// src/catalog.js
+var FIRST_YEAR = 1995;
+var YEARS_PER_TAB = 8;
+var MAX_TABS = 8;
+var GENRES = [
+  ["accion", "action"],
+  ["animacion", "animation"],
+  ["aventura", "adventure"],
+  ["belica", "war"],
+  ["ciencia-ficcion", "scifi"],
+  ["comedia", "comedy"],
+  ["crimen", "crime"],
+  ["documental", "documentary"],
+  ["drama", "drama"],
+  ["familia", "family"],
+  ["fantasia", "fantasy"],
+  ["historia", "history"],
+  ["misterio", "mystery"],
+  ["musica", "music"],
+  ["romance", "romance"],
+  ["suspense", "thriller"],
+  ["terror", "horror"],
+  ["universo-marvel", "marvel"],
+  ["peliculas-de-dc-comics-online-cinecalidad", "dc"]
+];
+var badge = (s, e) => t("lastEpisode", { s, e });
+function listBase(ref) {
+  const r = String(ref || "");
+  let m;
+  if (r === "l:home") return "/";
+  if (r === "l:movies") return "/ver-pelicula/";
+  if (r === "l:series") return "/ver-serie/";
+  if (m = /^g:([a-z0-9-]{1,80})$/.exec(r)) return `/genero-de-la-pelicula/${m[1]}/`;
+  if (m = /^y:(\d{4})$/.exec(r)) return `/release/${m[1]}/`;
+  return null;
 }
-
-/**
- * Parse seasons and episodes from a series page.
- * DooPlay structure: each season in <div id="jstab" data-tab="N">
- * with <li class="mark-N"> episode items.
- */
-function parseEpisodesFromHtml(html) {
-  const eps = [];
-
-  // Episode thumbnails in document order (align with episodes by index within each season)
-  const thumbRe = /<div class="imagen">[\s\S]{0,300}?(?:data-src|src)="(https:\/\/image\.tmdb\.org[^"]+)"/g;
-  const thumbs = [];
-  let thm;
-  while ((thm = thumbRe.exec(html)) !== null) thumbs.push(thm[1]);
-
-  // Episodes: S{n}-E{n} numerando divs followed by episodiotitle
-  const epRe = /<div class="numerando">S(\d+)-E(\d+)<\/div>\s*<div class="episodiotitle">\s*<a href="([^"]+)">([^<]*)<\/a>/g;
-  let em;
-  let idx = 0;
-  while ((em = epRe.exec(html)) !== null) {
-    const s = Number(em[1]);
-    const e = Number(em[2]);
-    const href = em[3];
-    const epTitle = em[4].trim();
-
-    // Extract series slug from the episode URL: /ver-el-episodio/{series-slug}-{s}x{e}/
-    const slugM = /\/ver-el-episodio\/([\w-]+)-\d+x\d+\//.exec(href);
-    const seriesSlug = slugM ? slugM[1] : "";
-
-    const ep = {
-      season: s,
-      number: e,
-      ref: `e:${seriesSlug}:${s}:${e}`,
-      title: epTitle || `Episodio ${e}`,
-    };
-    if (thumbs[idx]) ep.still = thumbs[idx];
-    eps.push(ep);
-    idx++;
-  }
-
-  eps.sort((a, b) => a.season - b.season || a.number - b.number);
-  return eps;
+function linksToPage(html, base, n, query = "") {
+  const tail = `${base}page/${n}/${query}`;
+  return html.includes(`"${SITE}${tail}`) || html.includes(`"${tail}`);
 }
-
-// ---- 5. home / section / browse / categories / search / details / episodes / resolve ----
-
-export async function home() {
-  const html = await fetchHtml(baseUrl() + "/");
-  const all = parseCards(html);
-
-  const movies = all.filter(i => i.kind === "movie").slice(0, 20);
-  const series = all.filter(i => i.kind === "series").slice(0, 20);
-
+async function listPage(ref, page) {
+  const base = listBase(ref);
+  if (!base) throw kino.error("not_found", "unknown list " + ref, { userMessage: t("notFound") });
+  const html = await getHtml(page > 1 ? `${base}page/${page}/` : base);
+  const items = parseCards(html, badge);
+  return { items, next: items.length && linksToPage(html, base, page + 1) ? String(page + 1) : null };
+}
+var pageOf = (cursor) => Math.max(1, parseInt(cursor || "1", 10) || 1);
+function browse(ref, cursor) {
+  return listPage(String(ref || ""), pageOf(cursor));
+}
+async function rowsOf(defs) {
+  const settled = await Promise.allSettled(defs.map((d) => listPage(d.ref, 1)));
   const rows = [];
-  if (movies.length) rows.push({ id: "rcm", title: t("recentMovies"), ref: "browse:latest", items: movies });
-  if (series.length) rows.push({ id: "rcs", title: t("recentSeries"), ref: "browse:latest", items: series });
-
-  if (!rows.length) throw kino.error("unavailable", "empty home", { userMessage: t("siteDown") });
+  settled.forEach((s, i) => {
+    if (s.status === "fulfilled" && s.value.items.length) rows.push({ ...defs[i], items: s.value.items });
+  });
+  if (!rows.length) {
+    const failed = settled.find((s) => s.status === "rejected");
+    throw failed ? failed.reason : kino.error("unavailable", "every list came back empty", { userMessage: t("siteDown") });
+  }
   return rows;
 }
-
-export async function section() {
-  const rows = await home();
-  const first = rows[0] && rows[0].items.find(i => i.poster);
-  return {
-    rows,
-    ...(first ? { hero: { title: first.title, image: first.poster, text: (first.overview || "").slice(0, 300) || undefined } } : {}),
-  };
+function home() {
+  return rowsOf([
+    { id: "latest", title: t("homeLatest"), ref: "l:home" },
+    { id: "series", title: t("homeSeries"), ref: "l:series" }
+  ]);
 }
-
-export async function browse(ref, cursor) {
-  const page = Math.max(1, parseInt(cursor || "1", 10) || 1);
-  const parts = String(ref).split(":");
-
-  let url;
-  if (parts[0] === "browse" && parts[1] === "genre" && parts[2]) {
-    const genre = parts[2];
-    url = page === 1
-      ? `${baseUrl()}/genero-de-la-pelicula/${genre}/`
-      : `${baseUrl()}/genero-de-la-pelicula/${genre}/page/${page}/`;
-  } else {
-    // General catalog: paginate the homepage
-    url = page === 1 ? baseUrl() + "/" : `${baseUrl()}/page/${page}/`;
+function yearTabs(now = (/* @__PURE__ */ new Date()).getFullYear()) {
+  const tabs = [];
+  for (let to = now; to >= FIRST_YEAR && tabs.length < MAX_TABS - 1; to -= YEARS_PER_TAB) {
+    const from = Math.max(FIRST_YEAR, to - YEARS_PER_TAB + 1);
+    const years = [];
+    for (let y = to; y >= from; y--) years.push(y);
+    tabs.push({ id: "y" + to, label: `${to} \u2013 ${from}`, years });
   }
-
-  const html = await fetchHtml(url);
-  const items = parseCards(html);
-
-  // Detect next page from presence of a /page/N/ link in pagination
-  const hasNext = /href="[^"]+\/page\/\d+\/"/i.test(html) && items.length >= 8;
-  return { items, next: hasNext ? String(page + 1) : undefined };
+  return tabs;
 }
-
-// Genre pages on cinecalidad.am use these slug patterns
-const GENRES = [
-  { slug: "accion",          key: "action"    },
-  { slug: "aventura",        key: "adventure" },
-  { slug: "comedia",         key: "comedy"    },
-  { slug: "drama",           key: "drama"     },
-  { slug: "terror",          key: "horror"    },
-  { slug: "ciencia-ficcion", key: "scifi"     },
-  { slug: "romance",         key: "romance"   },
-  { slug: "animacion",       key: "animation" },
-  { slug: "suspenso",        key: "thriller"  },
-  { slug: "familia",         key: "family"    },
-  { slug: "crimen",          key: "crime"     },
-  { slug: "fantasia",        key: "fantasy"   },
-  { slug: "misterio",        key: "mystery"   },
-  { slug: "western",         key: "western"   },
-  { slug: "musica",          key: "music"     },
-  { slug: "historia",        key: "history"   },
-];
-
-export async function categories() {
-  return GENRES.map(g => ({
-    id: "g_" + g.slug,
-    title: t(g.key),
-    ref: "browse:genre:" + g.slug,
-  }));
+async function section(arg) {
+  const years = yearTabs();
+  const tabs = [{ id: "inicio", label: t("tabHome") }, ...years.map(({ id, label }) => ({ id, label }))];
+  const wanted = years.find((y) => y.id === (arg && arg.tab));
+  if (wanted) {
+    const rows2 = await rowsOf(wanted.years.map((y) => ({ id: "y" + y, title: String(y), ref: "y:" + y })));
+    return { tabs, tab: wanted.id, rows: rows2 };
+  }
+  const now = (/* @__PURE__ */ new Date()).getFullYear();
+  const rows = await rowsOf([
+    { id: "latest", title: t("rowLatest"), ref: "l:home" },
+    { id: "movies", title: t("rowMovies"), ref: "l:movies" },
+    { id: "series", title: t("rowSeries"), ref: "l:series" },
+    { id: "y" + now, title: t("rowReleases", { year: now }), ref: "y:" + now }
+  ]);
+  return { tabs, tab: "inicio", rows };
 }
-
-export async function search(query) {
-  const q = (typeof query === "string" ? query : (query && query.q) || "").trim();
+async function categories() {
+  return [
+    { id: "movies", title: t("allMovies"), ref: "l:movies" },
+    { id: "series", title: t("allSeries"), ref: "l:series" },
+    ...GENRES.map(([slug, key]) => ({ id: "g-" + slug, title: t("genre_" + key), ref: "g:" + slug }))
+  ];
+}
+async function search(query) {
+  const q = String(query && query.q || "").trim();
   if (!q) return [];
-
-  let html;
-  try { html = await fetchHtml(`${baseUrl()}/?s=${encodeURIComponent(q)}`); } catch { return []; }
-
-  const items = parseCards(html);
-  const lean = query && typeof query === "object" ? query.type : null;
-  if (lean === "movie")  return [...items.filter(i => i.kind === "movie"),  ...items.filter(i => i.kind !== "movie")];
-  if (lean === "series") return [...items.filter(i => i.kind === "series"), ...items.filter(i => i.kind !== "series")];
-  return items.slice(0, 40);
+  const page = pageOf(query && query.cursor);
+  const html = await getHtml((page > 1 ? `/page/${page}/` : "/") + "?s=" + encodeURIComponent(q));
+  const items = parseCards(html, badge);
+  const lean = query && query.type;
+  if (lean === "movie" || lean === "series") items.sort((a, b) => (b.kind === lean) - (a.kind === lean));
+  const next = items.length && linksToPage(html, "/", page + 1, "?s=") ? String(page + 1) : null;
+  return { items, next };
+}
+function infoOf(page) {
+  const info = {};
+  for (const k of ["title", "poster", "overview", "genres", "rating", "ids"]) if (page[k] !== void 0) info[k] = page[k];
+  return info;
+}
+async function details(ref) {
+  if (!/^m:/.test(String(ref || ""))) return null;
+  const path = titlePath(ref);
+  if (!path) return null;
+  return infoOf(parseTitlePage(await getHtml(path)));
+}
+async function episodes(ref) {
+  const path = /^s:/.test(String(ref || "")) ? titlePath(ref) : null;
+  if (!path) throw kino.error("not_found", "not a series ref: " + ref, { userMessage: t("notFound") });
+  const html = await getHtml(path);
+  const list = parseEpisodes(html);
+  if (!list.length) throw kino.error("not_found", "no episodes on " + path, { userMessage: t("noEpisodes") });
+  return { series: infoOf(parseTitlePage(html)), episodes: list };
 }
 
-export async function details(ref) {
-  const m = /^([ms]):([\w-]+)$/.exec(String(ref || ""));
-  if (!m) return null;
-  const kind = m[1] === "s" ? "series" : "movie";
-  const slug = m[2];
-  const url = kind === "series"
-    ? `${baseUrl()}/ver-serie/${slug}/`
-    : `${baseUrl()}/ver-pelicula/${slug}/`;
-  let html;
-  try { html = await fetchHtml(url); } catch { return null; }
-  return parseDetails(html, slug);
-}
-
-export async function episodes(ref) {
-  const m = /^s:([\w-]+)$/.exec(String(ref || ""));
-  if (!m) throw kino.error("not_found", "not a series ref", { userMessage: t("notFound") });
-  const slug = m[1];
-
-  const html = await fetchHtml(`${baseUrl()}/ver-serie/${slug}/`);
-  const meta = parseDetails(html, slug);
-  const eps = parseEpisodesFromHtml(html);
-
-  if (!eps.length) throw kino.error("not_found", "no episodes for " + slug, { userMessage: t("notFound") });
-
-  return {
-    series: {
-      title: meta.title,
-      poster: meta.poster,
-      overview: meta.overview,
-      genres: meta.genres,
-      year: meta.year,
-      rating: meta.rating,
-    },
-    episodes: eps,
-  };
-}
-
-// ---- resolve ----
-// 1. Fetch the title/episode page and extract embed URLs from li[data-option].
-// 2. For each server: try the resolver plugin first; if unavailable, use browser.capture.
-// 3. Return the first working stream with remaining servers as alternatives.
-
-const isHttp = (u) => typeof u === "string" && /^https?:\/\//.test(u);
-
-function titlePageUrl(ref) {
-  const movieM = /^m:([\w-]+)$/.exec(ref);
-  if (movieM) return `${baseUrl()}/ver-pelicula/${movieM[1]}/`;
-
-  const epM = /^e:([\w-]+):(\d+):(\d+)$/.exec(ref);
-  if (epM) return `${baseUrl()}/ver-el-episodio/${epM[1]}-${epM[2]}x${epM[3]}/`;
-
-  return null;
-}
-
-function headersFromStream(s) {
-  const h = {};
-  if (!s || !s.headers) return h;
-  for (const e of s.headers) {
-    if (e && e.name) h[e.name] = String(e.value || "");
+// src/play.js
+var HLS = "application/vnd.apple.mpegurl";
+var RESOLVE_MS = 6e4;
+var CAPTURE_MS = 2e4;
+var MAX_CAPTURES = 2;
+var MAX_ALTERNATIVES = 8;
+function note(...args) {
+  try {
+    kino.log("[cinecalidad]", ...args);
+  } catch (_) {
   }
-  if (s.referer && !h.Referer) h.Referer = s.referer;
-  return h;
 }
-
-function mimeFromKind(kind) {
-  if (kind === "hls") return "application/x-mpegurl";
-  if (kind === "mp4") return "video/mp4";
-  return undefined;
+function headersOf(s) {
+  const out = {};
+  if (s.referer) out.Referer = String(s.referer);
+  const h = s.headers;
+  if (Array.isArray(h)) {
+    for (const x of h) if (x && x.name) out[x.name] = String(x.value);
+  } else if (h && typeof h === "object") {
+    for (const [k, v] of Object.entries(h)) if (v != null) out[k] = String(v);
+  }
+  return out;
 }
-
-/** Try the resolver plugin (kino.plugins.call). Returns stream object or null. */
-async function resolveViaPlugin(url) {
-  if (typeof kino.plugins !== "object") return null;
-  let r;
+var isHls = (s) => s.kind === "hls" || /\.m3u8(\?|$)/i.test(s.url);
+function pickBest(streams) {
+  return streams.find((s) => s && s.url && isHls(s)) || streams.find((s) => s && s.url) || null;
+}
+async function viaResolver(url) {
+  if (!kino.plugins || typeof kino.plugins.call !== "function") return { streams: [], error: "no_protocol" };
   try {
-    r = await kino.plugins.call("resolver", "resolve", { url });
-  } catch { return null; }
-
-  if (!r || !Array.isArray(r.streams) || !r.streams.length) return null;
-  const s = r.streams[0];
-  if (!isHttp(s.url)) return null;
-
-  return {
-    url: s.url,
-    mime: mimeFromKind(s.kind),
-    headers: headersFromStream(s),
-    label: s.server ? "CineCalidad · " + s.server : "CineCalidad",
-    // Extra streams from the same extractor become direct alternatives
-    extras: r.streams.slice(1, 8).filter(x => isHttp(x.url)),
-  };
-}
-
-/** Try kino.browser.capture on the embed page. Returns stream object or null. */
-async function resolveViaBrowser(url) {
-  let cap;
-  try {
-    cap = await kino.browser.capture(url, { timeoutMs: 20000 });
+    const r = await kino.plugins.call("resolver", "resolve", { url, referer: SITE + "/" });
+    return { streams: Array.isArray(r && r.streams) ? r.streams : [], error: r && r.error || "" };
   } catch (e) {
-    if (e && (e.code === "not_allowed" || e.code === "browser_unavailable")) {
-      throw kino.error("unavailable", "browser " + e.code, { userMessage: t("needBrowser") });
-    }
-    return null;
+    note("resolver", e && e.code || "call_failed");
+    return { streams: [], error: e && e.code || "call_failed" };
   }
-  const media = cap && cap.media && cap.media[0];
-  if (!media || !isHttp(media.url)) return null;
-  return {
-    url: media.url,
-    mime: media.mime,
-    headers: media.headers || {},
-    label: "CineCalidad",
-    extras: (cap.media || []).slice(1, 8).filter(x => isHttp(x.url)),
-  };
 }
-
-export async function resolve(ref) {
-  const r = String(ref || "");
-
-  // Lazy alternative: a server deferred from a previous resolve call
-  const lazyM = /^lazy:(.+)$/.exec(r);
-  if (lazyM) {
-    const url = decodeURIComponent(lazyM[1]);
-    const stream = await resolveViaPlugin(url) || await resolveViaBrowser(url);
-    if (stream) return { url: stream.url, mime: stream.mime, headers: stream.headers, label: stream.label };
-    throw kino.error("unavailable", "lazy server failed", { userMessage: t("noStreams") });
-  }
-
-  const pageUrl = titlePageUrl(r);
-  if (!pageUrl) throw kino.error("not_found", "unknown ref: " + r, { userMessage: t("notFound") });
-
-  const html = await fetchHtml(pageUrl);
-  const servers = parseServers(html);
-
-  if (!servers.length) throw kino.error("unavailable", "no embeds found", { userMessage: t("noStreams") });
-
-  // Try each server in order until one works
-  for (let i = 0; i < Math.min(servers.length, 4); i++) {
-    const sv = servers[i];
-    let stream;
-    try {
-      stream = await resolveViaPlugin(sv.url) || await resolveViaBrowser(sv.url);
-    } catch (e) {
-      // browser not_allowed propagates up
-      throw e;
-    }
-    if (!stream) continue;
-
-    // Build alternatives: extra direct streams + remaining page servers as lazy
-    const alternatives = [
-      ...stream.extras.map(x => ({
-        url: x.url,
-        mime: mimeFromKind(x.kind),
-        headers: headersFromStream(x),
-        label: stream.label,
-      })),
-      ...servers.slice(i + 1, i + 8).map(s => ({
-        label: "CineCalidad · " + s.name,
-        ref: `lazy:${encodeURIComponent(s.url)}`,
-      })),
-    ];
-
-    return {
-      url: stream.url,
-      mime: stream.mime,
-      headers: stream.headers,
-      label: stream.label,
-      ...(alternatives.length ? { alternatives } : {}),
-    };
-  }
-
-  throw kino.error("unavailable", "no stream captured", { userMessage: t("noStreams") });
-}
-
-// ---- 6. settings form ----
-
-export async function settingsStatus(key) {
-  if (key !== "serverStatus") return { text: "?", textEn: "?" };
-  const base = baseUrl();
+async function viaCapture(url) {
+  if (!kino.browser || typeof kino.browser.capture !== "function") return [];
   try {
-    const r = await kino.fetch(base + "/", { headers: { "User-Agent": UA }, timeoutMs: 8000 });
-    const ok = r.ok || r.status < 500;
-    const sym = ok ? "✓" : "✗";
-    return {
-      text: `${sym} ${base}: ${ok ? T.es.connected : T.es.unreachable}`,
-      textEn: `${sym} ${base}: ${ok ? T.en.connected : T.en.unreachable}`,
-    };
-  } catch {
-    return {
-      text: `✗ ${base}: ${T.es.unreachable}`,
-      textEn: `✗ ${base}: ${T.en.unreachable}`,
-    };
+    const cap = await kino.browser.capture(url, { timeoutMs: CAPTURE_MS, match: "\\.m3u8|\\.mp4", headers: { Referer: SITE + "/" } });
+    return (cap && cap.media || []).filter((m) => m && m.url).map((m) => ({ url: m.url, kind: /\.m3u8(\?|$)/i.test(m.url) ? "hls" : "mp4", headers: m.headers || {} }));
+  } catch (e) {
+    note("capture", e && e.code || "failed");
+    return [];
   }
+}
+async function openServer(server, budget) {
+  const r = await viaResolver(server.url);
+  let streams = r.streams;
+  const dead = !streams.length && r.error === "dead";
+  if (!streams.length && !dead && budget.captures > 0 && budget.deadline - Date.now() > CAPTURE_MS) {
+    budget.captures--;
+    streams = await viaCapture(server.url);
+  }
+  const s = pickBest(streams);
+  if (!s) return null;
+  const headers = headersOf(s);
+  const mime = isHls(s) ? HLS : /\.mp4(\?|$)/i.test(s.url) ? "video/mp4" : void 0;
+  return { url: s.url, ...mime ? { mime } : {}, ...Object.keys(headers).length ? { headers } : {} };
+}
+async function resolve(ref) {
+  const copy = /^c:(.+)@(\d{1,2})$/.exec(String(ref || ""));
+  const base = copy ? copy[1] : String(ref || "");
+  const only = copy ? Number(copy[2]) : null;
+  const path = /^[me]:/.test(base) ? titlePath(base) : null;
+  if (!path) throw kino.error("not_found", "not playable: " + base, { userMessage: t("notFound") });
+  const servers = parseServers(await getHtml(path));
+  if (!servers.length) throw kino.error("not_found", "no servers on " + path, { userMessage: t("noStreams") });
+  const budget = { captures: only == null ? MAX_CAPTURES : 1, deadline: Date.now() + RESOLVE_MS };
+  const order = only == null ? servers.map((_, i) => i) : [only];
+  for (const i of order) {
+    const server = servers[i];
+    if (!server) continue;
+    const out = await openServer(server, budget);
+    if (!out) {
+      note("no stream from", server.name);
+      continue;
+    }
+    const stream = { ...out, label: server.name };
+    if (only == null) {
+      const others = servers.map((_, j) => j).filter((j) => j !== i).slice(0, MAX_ALTERNATIVES);
+      if (others.length) stream.alternatives = others.map((j) => ({ ref: `c:${base}@${j}`, label: servers[j].name }));
+    }
+    return stream;
+  }
+  throw kino.error("unavailable", "no server played for " + base, { userMessage: t("noStreams") });
 }
 
-export async function action(key) {
-  if (key === "checkConn") return settingsStatus("serverStatus");
-  if (key === "clearCache") {
-    try { const keys = kino.storage.keys(); for (const k of keys) kino.storage.remove(k); } catch {}
-    return { text: T.es.clearCache, textEn: T.en.clearCache };
+// src/settings.js
+async function settingsStatus() {
+  const started = Date.now();
+  try {
+    const res = await kino.fetch(SITE + "/", { method: "HEAD", headers: { "User-Agent": UA }, timeoutMs: 8e3 });
+    return { siteStatus: res.ok ? t("statusOk", { ms: Date.now() - started }) : t("statusHttp", { code: res.status }) };
+  } catch (_) {
+    return { siteStatus: t("statusDown") };
   }
-  return null;
 }
+export {
+  browse,
+  categories,
+  details,
+  episodes,
+  home,
+  resolve,
+  search,
+  section,
+  settingsStatus
+};

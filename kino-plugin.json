@@ -5,8 +5,9 @@
   "apiVersion": 20,
   "entry": "plugin.js",
   "icon": "icon.png",
-  "description": "Películas y series en español desde cinecalidad.am. Resolución vía resolver (con navegador de respaldo).",
+  "description": "Películas y series en español latino de CineCalidad: recién agregadas, series, 19 géneros y filtros por año desde 1995. Plugin no oficial.",
   "author": "xuper-plugin",
+  "homepage": "https://github.com/xuper-plugin/kino-plugin-cinecalidad",
   "categories": [
     "movies",
     "series"
@@ -20,22 +21,24 @@
   ],
   "hosts": [
     "www.cinecalidad.am",
-    "cinecalidad.org",
-    "image.tmdb.org"
+    "vimeos.net",
+    "videoapp.zip"
   ],
   "fetchHosts": "any",
   "streamHosts": "any",
-  "browser": "pages",
+  "browser": true,
+  "discoverable": false,
+  "color": "#E3A400",
   "section": {
     "label": "CineCalidad",
     "labelEn": "CineCalidad"
   },
   "theme": {
-    "accent": "#E50914",
-    "onAccent": "#FFFFFF",
-    "background": "#141414",
-    "surface": "#1F1F1F",
-    "highlight": "#FF9F9F"
+    "accent": "#F2B705",
+    "onAccent": "#16161C",
+    "background": "#0E0E12",
+    "surface": "#1B1B22",
+    "highlight": "#FFDA6B"
   },
   "consumes": {
     "resolver": {
@@ -49,60 +52,16 @@
   "recommends": [
     "xuper-plugin/kino-plugin-kino-resolver"
   ],
-  "discoverable": false,
   "settings": [
     {
-      "key": "mirrorSection",
-      "type": "section",
-      "label": "Sitio",
-      "labelEn": "Site"
-    },
-    {
-      "key": "mirror",
-      "type": "select",
-      "label": "Dominio",
-      "labelEn": "Domain",
-      "default": "am",
-      "options": [
-        {
-          "value": "am",
-          "label": "cinecalidad.am (principal)",
-          "labelEn": "cinecalidad.am (main)"
-        },
-        {
-          "value": "org",
-          "label": "cinecalidad.org (espejo)",
-          "labelEn": "cinecalidad.org (mirror)"
-        }
-      ],
-      "hint": "Si uno no responde, prueba el otro.",
-      "hintEn": "If one does not respond, try the other."
-    },
-    {
-      "key": "statusSection",
-      "type": "section",
-      "label": "Estado",
-      "labelEn": "Status"
-    },
-    {
-      "key": "serverStatus",
+      "key": "siteStatus",
       "type": "status",
       "label": "Sitio",
       "labelEn": "Site"
-    },
-    {
-      "key": "checkConn",
-      "type": "action",
-      "label": "Verificar conexión",
-      "labelEn": "Check connection"
-    },
-    {
-      "key": "clearCache",
-      "type": "action",
-      "label": "Limpiar caché",
-      "labelEn": "Clear cache",
-      "confirm": "¿Limpiar la caché de CineCalidad?",
-      "confirmEn": "Clear CineCalidad cache?"
     }
-  ]
+  ],
+  "signature": {
+    "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
+    "value": "748dfbeadb78970c05ea174a7724786b067cc3ff8ee1742774f2f0dde0c442596d854dce363f9f159d566c4d3b437e67899e26363087f8a0ed5665c7f8c66c09"
+  }
 }
