@@ -1,6 +1,7 @@
-// What Kino lists: Home rows, the CineCalidad section (Inicio + year tabs), Categorías, browse pages, search,
-// a movie's details and a series' episodes. Every list and title comes from cinecalidad.am, or from cinecalidad.org
-// when .am is down (backup.js); both answer the same refs (am.js lists them).
+// What Kino lists: Home rows, the CineCalidad section (8 tabs), Categorías (24 tiles), browse pages, search, a movie's
+// details and a series' episodes. Lists both sites have come from cinecalidad.am, or cinecalidad.org when .am is down
+// (backup.js). The groupings only .org has (animes, telenovelas, a type by genre, platforms, languages, countries,
+// quality: list refs t:… and f:…) come from .org alone.
 import * as am from "./am.js";
 import * as org from "./org.js";
 import { withBackup } from "./backup.js";
@@ -8,33 +9,42 @@ import { parseRef } from "./refs.js";
 import { t } from "./i18n.js";
 
 export const FIRST_YEAR = 1995;
-const YEARS_PER_TAB = 8;
 const MAX_TABS = 8;
+const MAX_ROWS = 20;
+const FIXED_TABS = ["inicio", "peliculas", "series", "animes", "generos", "plataformas"];
+const TAB_TEXT = { inicio: "tabHome", peliculas: "rowMovies", series: "rowSeries", animes: "tabAnime", generos: "tabGenres", plataformas: "tabPlatforms" };
 
-/** The site's genre pages, [slug, text key]. */
+const GENRE_TEXT = {
+  accion: "action", animacion: "animation", aventura: "adventure", belica: "war", "ciencia-ficcion": "scifi",
+  comedia: "comedy", crimen: "crime", documental: "documentary", drama: "drama", familia: "family", fantasia: "fantasy",
+  historia: "history", misterio: "mystery", musica: "music", romance: "romance", suspense: "thriller", terror: "horror",
+  "action-adventure": "actionAdventure", "sci-fi-fantasy": "scifiFantasy", kids: "kids", reality: "reality",
+  "war-politics": "warPolitics",
+};
+const genreTitle = (slug) => t("genre_" + GENRE_TEXT[slug]);
+
+/** The genre pages both sites have (the Géneros tab). */
 export const GENRES = [
-  ["accion", "action"],
-  ["animacion", "animation"],
-  ["aventura", "adventure"],
-  ["belica", "war"],
-  ["ciencia-ficcion", "scifi"],
-  ["comedia", "comedy"],
-  ["crimen", "crime"],
-  ["documental", "documentary"],
-  ["drama", "drama"],
-  ["familia", "family"],
-  ["fantasia", "fantasy"],
-  ["historia", "history"],
-  ["misterio", "mystery"],
-  ["musica", "music"],
-  ["romance", "romance"],
-  ["suspense", "thriller"],
-  ["terror", "horror"],
-  ["universo-marvel", "marvel"],
-  ["peliculas-de-dc-comics-online-cinecalidad", "dc"],
+  "accion", "animacion", "aventura", "belica", "ciencia-ficcion", "comedia", "crimen", "documental", "drama", "familia",
+  "fantasia", "historia", "misterio", "musica", "romance", "suspense", "terror",
 ];
+// Per type, the genres .org files them under (series and animes use TMDB's TV genres).
+const MOVIE_GENRES = ["accion", "aventura", "comedia", "drama", "terror", "suspense", "ciencia-ficcion", "animacion", "romance", "crimen", "familia", "fantasia", "misterio"];
+const SERIES_GENRES = ["drama", "comedia", "crimen", "misterio", "action-adventure", "sci-fi-fantasy", "animacion", "kids", "documental", "reality", "familia", "war-politics"];
+const ANIME_GENRES = ["action-adventure", "sci-fi-fantasy", "comedia", "drama", "misterio", "fantasia", "romance", "aventura", "accion", "terror"];
+
+/** Streaming platforms, [.org slug, brand name]. */
+export const PLATFORMS = [
+  ["netflix", "Netflix"], ["disney-plus", "Disney+"], ["amazon-prime-video", "Prime Video"], ["hbo-max", "HBO Max"],
+  ["paramount-plus", "Paramount+"], ["crunchyroll", "Crunchyroll"], ["vix", "ViX"],
+];
+const LANGS = ["latino", "castellano", "subtitulado"];
+const COUNTRIES = [["mexico", "mexico"], ["espana", "espana"], ["colombia", "colombia"], ["argentina", "argentina"], ["corea-del-sur", "koreaSouth"], ["japon", "japan"]];
+const QUALITY_4K = "4k-ultra-hd,web-dl-4k-hdr,web-dl-4k,web-dl-4k-hdr10";
+const CATEGORY_GENRES = ["accion", "comedia", "drama", "terror", "animacion", "ciencia-ficcion", "romance", "suspense", "aventura", "familia"];
 
 async function listPage(ref, page) {
+  if (/^[tf]:/.test(ref)) return org.list(ref, page);
   return (await withBackup(() => am.list(ref, page), () => org.list(ref, page))).value;
 }
 
@@ -65,11 +75,13 @@ export function home() {
   ]);
 }
 
-/** Year tabs, newest first: 8 years each, down to FIRST_YEAR, as many as fit beside Inicio. */
+/** The year tabs that fit beside the fixed ones: newest first, one row per year, down to FIRST_YEAR. */
 export function yearTabs(now = new Date().getFullYear()) {
+  const count = MAX_TABS - FIXED_TABS.length;
+  const per = Math.min(MAX_ROWS, Math.ceil((now - FIRST_YEAR + 1) / count));
   const tabs = [];
-  for (let to = now; to >= FIRST_YEAR && tabs.length < MAX_TABS - 1; to -= YEARS_PER_TAB) {
-    const from = Math.max(FIRST_YEAR, to - YEARS_PER_TAB + 1);
+  for (let to = now; to >= FIRST_YEAR && tabs.length < count; to -= per) {
+    const from = Math.max(FIRST_YEAR, to - per + 1);
     const years = [];
     for (let y = to; y >= from; y--) years.push(y);
     tabs.push({ id: "y" + to, label: `${to} – ${from}`, years });
@@ -77,29 +89,56 @@ export function yearTabs(now = new Date().getFullYear()) {
   return tabs;
 }
 
-export async function section(arg) {
-  const years = yearTabs();
-  const tabs = [{ id: "inicio", label: t("tabHome") }, ...years.map(({ id, label }) => ({ id, label }))];
-  const wanted = years.find((y) => y.id === (arg && arg.tab));
-  if (wanted) {
-    const rows = await rowsOf(wanted.years.map((y) => ({ id: "y" + y, title: String(y), ref: "y:" + y })));
-    return { tabs, tab: wanted.id, rows };
+const byGenre = (prefix, type, genres) => genres.map((g) => ({ id: `${prefix}-${g}`, title: genreTitle(g), ref: `f:${type}:genres:${g}` }));
+
+/** The rows of a fixed tab. */
+export function tabRows(tab, now = new Date().getFullYear()) {
+  switch (tab) {
+    case "peliculas":
+      return [{ id: "movies", title: t("rowLatest"), ref: "l:movies" }, ...byGenre("m", "movies", MOVIE_GENRES)];
+    case "series":
+      return [{ id: "series", title: t("rowLatest"), ref: "l:series" }, ...byGenre("s", "tvshows", SERIES_GENRES)];
+    case "animes":
+      return [{ id: "anime", title: t("rowLatest"), ref: "t:animes" }, ...byGenre("a", "animes", ANIME_GENRES)];
+    case "generos":
+      return GENRES.map((g) => ({ id: "g-" + g, title: genreTitle(g), ref: "g:" + g }));
+    case "plataformas":
+      return PLATFORMS.map(([slug, name]) => ({ id: "p-" + slug, title: name, ref: `f:any:providers:${slug}` }));
+    default:
+      return [
+        { id: "latest", title: t("rowLatest"), ref: "l:home" },
+        { id: "y" + now, title: t("rowReleases", { year: now }), ref: "y:" + now },
+        { id: "movies", title: t("rowMovies"), ref: "l:movies" },
+        { id: "series", title: t("rowSeries"), ref: "l:series" },
+        { id: "anime", title: t("rowAnime"), ref: "t:animes" },
+        { id: "novels", title: t("rowNovels"), ref: "t:novels" },
+      ];
   }
+}
+
+export function sectionTabs(now = new Date().getFullYear()) {
+  return [...FIXED_TABS.map((id) => ({ id, label: t(TAB_TEXT[id]) })), ...yearTabs(now).map(({ id, label }) => ({ id, label }))];
+}
+
+export async function section(arg) {
   const now = new Date().getFullYear();
-  const rows = await rowsOf([
-    { id: "latest", title: t("rowLatest"), ref: "l:home" },
-    { id: "movies", title: t("rowMovies"), ref: "l:movies" },
-    { id: "series", title: t("rowSeries"), ref: "l:series" },
-    { id: "y" + now, title: t("rowReleases", { year: now }), ref: "y:" + now },
-  ]);
-  return { tabs, tab: "inicio", rows };
+  const wanted = (arg && arg.tab) || "inicio";
+  const yearTab = yearTabs(now).find((y) => y.id === wanted);
+  const tab = yearTab ? yearTab.id : FIXED_TABS.includes(wanted) ? wanted : "inicio";
+  const defs = yearTab ? yearTab.years.map((y) => ({ id: "y" + y, title: String(y), ref: "y:" + y })) : tabRows(tab, now);
+  return { tabs: sectionTabs(now), tab, rows: await rowsOf(defs) };
 }
 
 export async function categories() {
   return [
     { id: "movies", title: t("allMovies"), ref: "l:movies" },
     { id: "series", title: t("allSeries"), ref: "l:series" },
-    ...GENRES.map(([slug, key]) => ({ id: "g-" + slug, title: t("genre_" + key), ref: "g:" + slug })),
+    { id: "anime", title: t("allAnime"), ref: "t:animes" },
+    { id: "novels", title: t("allNovels"), ref: "t:novels" },
+    ...LANGS.map((l) => ({ id: "l-" + l, title: t("lang_" + l), ref: `f:any:lang:${l}` })),
+    ...COUNTRIES.map(([slug, key]) => ({ id: "c-" + slug, title: t("country_" + key), ref: `f:any:country:${slug}` })),
+    { id: "q-4k", title: t("quality4k"), ref: `f:any:quality:${QUALITY_4K}` },
+    ...CATEGORY_GENRES.map((g) => ({ id: "g-" + g, title: genreTitle(g), ref: "g:" + g })),
   ];
 }
 

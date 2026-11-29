@@ -1,11 +1,11 @@
 {
   "id": "cinecalidad",
   "name": "CineCalidad",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "apiVersion": 20,
   "entry": "plugin.js",
   "icon": "icon.png",
-  "description": "Películas y series en español latino de CineCalidad: recién agregadas, series, 19 géneros y filtros por año desde 1995, con un segundo sitio de respaldo si el principal se cae. Plugin no oficial.",
+  "description": "Películas, series, animes y novelas en español latino de CineCalidad, por género, año, plataforma, idioma y país, con un segundo sitio de respaldo si el principal se cae. Plugin no oficial.",
   "author": "xuper-plugin",
   "homepage": "https://github.com/xuper-plugin/kino-plugin-cinecalidad",
   "categories": [
@@ -69,6 +69,6 @@
   ],
   "signature": {
     "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    "value": "62d9a7adf07b9dab1d1a5d7b264d9df2d454841b3625789f914a8e1d9cc0b1c779647ee29f555d3a4e1fd64c954554e700d19073c2dfa495e03bac6afad4e200"
+    "value": "80802e2ee3d4a029ca54f8061b53661bf485e40b7c30c0bb0ef3865cf6ee9abfc267e276a56025118a3856442e9a54b06d811b4e7857fe3dfd7f888cd3275209"
   }
 }

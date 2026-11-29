@@ -12,9 +12,9 @@ const UPLOADS = ORG + "/wp-content/uploads";
 const STILLS = "https://image.tmdb.org/t/p/w300";
 const PER_PAGE = 24;
 const MAX_SEASONS = 40;
-// .am lists animes as series; .org keeps them as their own type, with the same episode and player API.
-const TYPES = { movie: ["movies"], series: ["tvshows", "animes"] };
-const KIND = { movies: "movie", tvshows: "series", animes: "series" };
+// .am lists animes and telenovelas as series; .org keeps them as their own types, with the same episode and player API.
+const TYPES = { movie: ["movies"], series: ["tvshows", "animes", "novels"] };
+const KIND = { movies: "movie", tvshows: "series", animes: "series", novels: "series" };
 
 async function api(path, params = {}, { timeoutMs = 9000 } = {}) {
   const qs = Object.entries(params)
@@ -54,7 +54,7 @@ export function splitSlug(slug) {
 
 const titleOf = (s) => decode(String(s || "")).replace(/\s*\((?:19|20)\d{2}\)\s*$/, "").trim();
 
-/** A movie, series or anime post as a Kino item with .am's ref and id; null for the site's other kinds (novels, wwe). */
+/** A movie, series, anime or telenovela post as a Kino item with .am's ref and id; null for the site's other kinds (wwe). */
 export function itemOf(p) {
   const kind = KIND[p && p.type];
   if (!kind) return null;
@@ -89,20 +89,33 @@ async function termId(tax, slug) {
   return termIds.get(key);
 }
 
-/** The same list refs as .am (l:home, l:movies, l:series, g:<genre>, y:<year>). */
-export async function list(ref, page) {
+const FILTERED = /^f:(any|movies|tvshows|animes|novels):(genres|years|providers|lang|country|quality):([a-z0-9-]{1,60}(?:,[a-z0-9-]{1,60}){0,3})$/;
+
+/**
+ * The API query of a list ref: { type, tax?, slugs? }, or null. Besides .am's refs (l:home, l:movies, l:series,
+ * g:<genre>, y:<year>), only .org answers t:<type> (animes, novels) and f:<type>:<taxonomy>:<slug>[,<slug>…], a type
+ * filtered by up to four terms of one taxonomy (the API reads no more than four).
+ */
+export function listQuery(ref) {
   const r = String(ref || "");
   let m;
-  let type = "any";
-  let filter = null;
-  if (r === "l:movies") type = "movies";
-  else if (r === "l:series") type = "tvshows";
-  else if ((m = /^g:([a-z0-9-]{1,80})$/.exec(r))) filter = { genres: [await termId("genres", m[1])] };
-  else if ((m = /^y:(\d{4})$/.exec(r))) filter = { years: [await termId("years", m[1])] };
-  else if (r !== "l:home") throw kino.error("not_found", "unknown list " + r, { userMessage: t("notFound") });
-  const data = await api(`/listing/${type}`, {
+  if (r === "l:home") return { type: "any" };
+  if (r === "l:movies") return { type: "movies" };
+  if (r === "l:series") return { type: "tvshows" };
+  if ((m = /^t:(animes|novels)$/.exec(r))) return { type: m[1] };
+  if ((m = /^g:([a-z0-9-]{1,80})$/.exec(r))) return { type: "any", tax: "genres", slugs: [m[1]] };
+  if ((m = /^y:(\d{4})$/.exec(r))) return { type: "any", tax: "years", slugs: [m[1]] };
+  if ((m = FILTERED.exec(r))) return { type: m[1], tax: m[2], slugs: m[3].split(",") };
+  return null;
+}
+
+export async function list(ref, page) {
+  const q = listQuery(ref);
+  if (!q) throw kino.error("not_found", "unknown list " + ref, { userMessage: t("notFound") });
+  const filter = q.tax ? { [q.tax]: await Promise.all(q.slugs.map((s) => termId(q.tax, s))) } : null;
+  const data = await api(`/listing/${q.type}`, {
     ...(filter ? { filter: JSON.stringify(filter) } : {}),
-    page, orderBy: "latest", order: "desc", postType: type, postsPerPage: PER_PAGE,
+    page, orderBy: "latest", order: "desc", postType: q.type, postsPerPage: PER_PAGE,
   });
   return pageOf(data, page);
 }

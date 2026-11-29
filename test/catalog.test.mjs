@@ -1,18 +1,57 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { yearTabs, GENRES, FIRST_YEAR } from "../src/catalog.js";
+import { yearTabs, sectionTabs, tabRows, categories, GENRES, FIRST_YEAR } from "../src/catalog.js";
 import { listBase, linksToPage } from "../src/am.js";
+import { listQuery } from "../src/org.js";
 import { headersOf, pickBest } from "../src/play.js";
 import { TEXT_KEYS } from "../src/i18n.js";
 
-test("year tabs: 8 years each, newest first, down to the first year, at most 7 beside Inicio", () => {
+const ID = /^[A-Za-z0-9._~-]{1,128}$/;
+
+test("year tabs: the two that fit beside the six fixed ones, one row per year down to the first year", () => {
   const tabs = yearTabs(2026);
-  assert.deepEqual(tabs.map((x) => x.label), ["2026 – 2019", "2018 – 2011", "2010 – 2003", "2002 – 1995"]);
-  assert.deepEqual(tabs[0].years, [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019]);
+  assert.deepEqual(tabs.map((x) => x.label), ["2026 – 2011", "2010 – 1995"]);
+  assert.equal(tabs[0].years.length, 16);
   assert.equal(tabs.at(-1).years.at(-1), FIRST_YEAR);
-  assert.equal(yearTabs(2027).at(-1).label, "1995 – 1995");
-  assert.equal(yearTabs(2100).length, 7);
-  for (const x of tabs) assert.ok(x.label.length <= 24);
+  assert.deepEqual(yearTabs(2027).map((x) => x.label), ["2027 – 2011", "2010 – 1995"]);
+  for (const x of yearTabs(2100)) assert.ok(x.years.length <= 20);
+});
+
+test("the section: at most 8 tabs and 20 rows a tab, labels of 24 characters, ids Kino accepts", () => {
+  const tabs = sectionTabs(2026);
+  assert.deepEqual(tabs.map((x) => x.id), ["inicio", "peliculas", "series", "animes", "generos", "plataformas", "y2026", "y2010"]);
+  for (const tab of tabs) {
+    assert.match(tab.id, ID);
+    assert.ok(tab.label && tab.label.length <= 24, tab.id);
+    if (tab.id.startsWith("y")) continue;
+    const rows = tabRows(tab.id, 2026);
+    assert.ok(rows.length >= 1 && rows.length <= 20, tab.id);
+    assert.equal(new Set(rows.map((r) => r.id)).size, rows.length, tab.id);
+    for (const r of rows) {
+      assert.match(r.id, ID);
+      assert.ok(r.title && !r.title.startsWith("genre_"), `${tab.id}/${r.id} has a text`);
+      assert.ok(listBase(r.ref) || listQuery(r.ref), `${r.ref} is a list ref`);
+    }
+  }
+});
+
+test("categories: 24 tiles with texts, unique ids and list refs", async () => {
+  const tiles = await categories();
+  assert.equal(tiles.length, 24);
+  assert.equal(new Set(tiles.map((c) => c.id)).size, 24);
+  for (const c of tiles) {
+    assert.match(c.id, ID);
+    assert.ok(c.title && c.title.length <= 40 && !/_/.test(c.title), c.id);
+    assert.ok(listBase(c.ref) || listQuery(c.ref), c.ref);
+  }
+});
+
+test(".org list refs: types, and a type filtered by up to four terms of one taxonomy", () => {
+  assert.deepEqual(listQuery("t:animes"), { type: "animes" });
+  assert.deepEqual(listQuery("g:terror"), { type: "any", tax: "genres", slugs: ["terror"] });
+  assert.deepEqual(listQuery("f:movies:genres:ciencia-ficcion"), { type: "movies", tax: "genres", slugs: ["ciencia-ficcion"] });
+  assert.deepEqual(listQuery("f:any:quality:a,b,c,d"), { type: "any", tax: "quality", slugs: ["a", "b", "c", "d"] });
+  for (const bad of ["f:any:quality:a,b,c,d,e", "f:wwe:genres:x", "f:any:cast:x", "t:movies", "f:any:genres:"]) assert.equal(listQuery(bad), null, bad);
 });
 
 test("list refs map to cinecalidad.am's listing pages", () => {
@@ -23,7 +62,7 @@ test("list refs map to cinecalidad.am's listing pages", () => {
   assert.equal(listBase("y:2003"), "/release/2003/");
   assert.equal(listBase("y:20"), null);
   assert.equal(listBase("x:1"), null);
-  assert.equal(GENRES.length, 19);
+  assert.equal(GENRES.length, 17);
 });
 
 test("pagination: a link to the next page of the same list, never another list's", () => {

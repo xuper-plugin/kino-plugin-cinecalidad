@@ -30,10 +30,15 @@ abre Vimeos directo, sin página oculta.
 ## Qué trae
 
 - **Inicio de Kino**: recién agregadas y series.
-- **Una sección propia** («CineCalidad») con la pestaña *Inicio* (recién agregadas, películas, series y estrenos del año)
-  y **filtros por año**: cuatro pestañas de ocho años cada una (2026–2019, 2018–2011, 2010–2003, 2002–1995), una fila por
-  año con su lista completa por páginas.
-- **Categorías**: todas las películas, todas las series y 19 géneros del sitio.
+- **Una sección propia** («CineCalidad») con ocho pestañas, organizada como el *Explorar* de cinecalidad.org; cada fila
+  abre su lista completa por páginas:
+  - *Inicio*: recién agregadas, estrenos del año, películas, series, animes y novelas.
+  - *Películas*, *Series* y *Animes*: una fila por género de ese tipo.
+  - *Géneros*: los 17 géneros del sitio.
+  - *Plataformas*: Netflix, Disney+, Prime Video, HBO Max, Paramount+, Crunchyroll y ViX.
+  - *2026 – 2011* y *2010 – 1995*: una fila por año.
+- **Categorías** (24 mosaicos): todas las películas, series, animes y novelas; audio latino, audio castellano y
+  subtituladas; títulos de México, España, Colombia, Argentina, Corea del Sur y Japón; en 4K; y diez géneros.
 - **Búsqueda**, **ficha** de película con sinopsis, géneros, nota y su id de TMDB, y **temporadas y episodios** con imagen.
 - **Sitio de respaldo**: si cinecalidad.am no responde, todo sale de cinecalidad.org (ver abajo).
 
@@ -43,8 +48,9 @@ abre Vimeos directo, sin página oculta.
 video, servidos por la API JSON de su aplicación. El plugin usa cinecalidad.am y pasa a cinecalidad.org cuando .am no
 responde, viene vacío o no tiene el título; tras una caída deja de esperar a .am durante tres minutos.
 
-- Inicio, la sección con sus años, categorías, búsqueda, fichas, episodios y reproducción funcionan desde cualquiera de
-  los dos.
+- Inicio, la sección, categorías, búsqueda, fichas, episodios y reproducción funcionan desde cualquiera de los dos.
+- Las agrupaciones que solo tiene .org (animes, novelas, un tipo por género, plataformas, idiomas, países y 4K) salen
+  siempre de .org: si .org se cae, esas filas no aparecen y el resto sigue desde .am.
 - Un título es el mismo en los dos: .org lo nombra como .am más el año (`batman-ninja` → `batman-ninja-2018`), así que la
   biblioteca y *Continuar viendo* no se duplican al cambiar de sitio.
 - Encuentra en .org todas las películas y casi todas las series de .am (55 de 60 en una muestra); faltan las que .org
@@ -68,11 +74,11 @@ que Kino carga (y que va firmado).
 ```
 src/
   plugin.js     las funciones que Kino llama (solo reexporta)
-  catalog.js    Inicio, sección con pestañas por año, categorías, listas, búsqueda, ficha y episodios
+  catalog.js    Inicio, la sección y sus pestañas, categorías, listas, búsqueda, ficha y episodios
   play.js       resolve: servidores del título → Resolver → página oculta
   backup.js     cinecalidad.am primero, cinecalidad.org si .am se cae o no tiene el título
   am.js         cinecalidad.am: páginas, listas y servidores
-  org.js        cinecalidad.org: su API JSON con las mismas refs que .am
+  org.js        cinecalidad.org: su API JSON con las mismas refs que .am, y sus filtros
   parse.js      lectores del HTML de .am (sin red)
   refs.js       las refs de cada título, comunes a los dos sitios
   settings.js   las líneas de estado de Ajustes
@@ -105,9 +111,12 @@ Kino's plugin search). Kino asks for three permissions shown in red: hidden web 
 server, and any public server (https only, never your home network). Install the recommended **Resolver** plugin too: it
 opens Vimeos directly.
 
-**What it has:** Home rows; its own section with an *Inicio* tab and **year filters** (four tabs of eight years each,
-2026 back to 1995, one row per year with its full paged list); Categories (all movies, all series and the site's 19
-genres); search; movie details with synopsis, genres, rating and TMDB id; seasons and episodes.
+**What it has:** Home rows; its own section with eight tabs laid out like cinecalidad.org's *Explorar* (Inicio; Movies,
+Series and Anime by genre; Genres; Platforms: Netflix, Disney+, Prime Video, HBO Max, Paramount+, Crunchyroll, ViX; and
+two year tabs, 2026 back to 1995, one row per year), each row opening its full paged list; 24 Categories tiles (all
+movies, series, anime and telenovelas; Latin American Spanish, Castilian Spanish and subtitled; titles from Mexico,
+Spain, Colombia, Argentina, South Korea and Japan; 4K; ten genres); search; movie details with synopsis, genres, rating
+and TMDB id; seasons and episodes.
 
 **Backup site:** cinecalidad.org serves the same catalog and the same video links through its app's JSON API. The plugin
 reads cinecalidad.am and switches to cinecalidad.org when .am does not answer, comes back empty or lacks the title (and

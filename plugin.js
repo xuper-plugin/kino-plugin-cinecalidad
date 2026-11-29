@@ -35,8 +35,28 @@ var TEXTS = {
     genre_romance: "Romance",
     genre_thriller: "Suspenso",
     genre_horror: "Terror",
-    genre_marvel: "Universo Marvel",
-    genre_dc: "DC Comics"
+    genre_actionAdventure: "Acci\xF3n y aventura",
+    genre_scifiFantasy: "Ciencia ficci\xF3n y fantas\xEDa",
+    genre_kids: "Infantil",
+    genre_reality: "Reality",
+    genre_warPolitics: "Guerra y pol\xEDtica",
+    tabAnime: "Animes",
+    tabGenres: "G\xE9neros",
+    tabPlatforms: "Plataformas",
+    rowAnime: "Animes",
+    rowNovels: "Novelas",
+    allAnime: "Todos los animes",
+    allNovels: "Todas las novelas",
+    lang_latino: "Audio latino",
+    lang_castellano: "Audio castellano",
+    lang_subtitulado: "Subtituladas",
+    country_mexico: "De M\xE9xico",
+    country_espana: "De Espa\xF1a",
+    country_colombia: "De Colombia",
+    country_argentina: "De Argentina",
+    country_koreaSouth: "De Corea del Sur",
+    country_japan: "De Jap\xF3n",
+    quality4k: "En 4K"
   },
   en: {
     siteDown: "We could not open CineCalidad. Check your connection and try again.",
@@ -73,8 +93,28 @@ var TEXTS = {
     genre_romance: "Romance",
     genre_thriller: "Thriller",
     genre_horror: "Horror",
-    genre_marvel: "Marvel Universe",
-    genre_dc: "DC Comics"
+    genre_actionAdventure: "Action & Adventure",
+    genre_scifiFantasy: "Sci-Fi & Fantasy",
+    genre_kids: "Kids",
+    genre_reality: "Reality",
+    genre_warPolitics: "War & Politics",
+    tabAnime: "Anime",
+    tabGenres: "Genres",
+    tabPlatforms: "Platforms",
+    rowAnime: "Anime",
+    rowNovels: "Telenovelas",
+    allAnime: "All anime",
+    allNovels: "All telenovelas",
+    lang_latino: "Latin American Spanish audio",
+    lang_castellano: "Castilian Spanish audio",
+    lang_subtitulado: "Subtitled",
+    country_mexico: "From Mexico",
+    country_espana: "From Spain",
+    country_colombia: "From Colombia",
+    country_argentina: "From Argentina",
+    country_koreaSouth: "From South Korea",
+    country_japan: "From Japan",
+    quality4k: "In 4K"
   }
 };
 function lang() {
@@ -401,8 +441,8 @@ var UPLOADS = ORG + "/wp-content/uploads";
 var STILLS = "https://image.tmdb.org/t/p/w300";
 var PER_PAGE = 24;
 var MAX_SEASONS = 40;
-var TYPES = { movie: ["movies"], series: ["tvshows", "animes"] };
-var KIND = { movies: "movie", tvshows: "series", animes: "series" };
+var TYPES = { movie: ["movies"], series: ["tvshows", "animes", "novels"] };
+var KIND = { movies: "movie", tvshows: "series", animes: "series", novels: "series" };
 async function api(path, params = {}, { timeoutMs = 9e3 } = {}) {
   const qs = Object.entries(params).filter(([, v]) => v !== void 0 && v !== null && v !== "").map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`).join("&");
   const url = API + path + (qs ? "?" + qs : "");
@@ -463,22 +503,29 @@ async function termId(tax, slug) {
   if (!termIds.has(key)) termIds.set(key, (await api(`/listing/tax/${tax}/${encodeURIComponent(slug)}`)).term_id);
   return termIds.get(key);
 }
-async function list2(ref, page) {
+var FILTERED = /^f:(any|movies|tvshows|animes|novels):(genres|years|providers|lang|country|quality):([a-z0-9-]{1,60}(?:,[a-z0-9-]{1,60}){0,3})$/;
+function listQuery(ref) {
   const r = String(ref || "");
   let m;
-  let type = "any";
-  let filter = null;
-  if (r === "l:movies") type = "movies";
-  else if (r === "l:series") type = "tvshows";
-  else if (m = /^g:([a-z0-9-]{1,80})$/.exec(r)) filter = { genres: [await termId("genres", m[1])] };
-  else if (m = /^y:(\d{4})$/.exec(r)) filter = { years: [await termId("years", m[1])] };
-  else if (r !== "l:home") throw kino.error("not_found", "unknown list " + r, { userMessage: t("notFound") });
-  const data = await api(`/listing/${type}`, {
+  if (r === "l:home") return { type: "any" };
+  if (r === "l:movies") return { type: "movies" };
+  if (r === "l:series") return { type: "tvshows" };
+  if (m = /^t:(animes|novels)$/.exec(r)) return { type: m[1] };
+  if (m = /^g:([a-z0-9-]{1,80})$/.exec(r)) return { type: "any", tax: "genres", slugs: [m[1]] };
+  if (m = /^y:(\d{4})$/.exec(r)) return { type: "any", tax: "years", slugs: [m[1]] };
+  if (m = FILTERED.exec(r)) return { type: m[1], tax: m[2], slugs: m[3].split(",") };
+  return null;
+}
+async function list2(ref, page) {
+  const q = listQuery(ref);
+  if (!q) throw kino.error("not_found", "unknown list " + ref, { userMessage: t("notFound") });
+  const filter = q.tax ? { [q.tax]: await Promise.all(q.slugs.map((s) => termId(q.tax, s))) } : null;
+  const data = await api(`/listing/${q.type}`, {
     ...filter ? { filter: JSON.stringify(filter) } : {},
     page,
     orderBy: "latest",
     order: "desc",
-    postType: type,
+    postType: q.type,
     postsPerPage: PER_PAGE
   });
   return pageOf(data, page);
@@ -653,30 +700,72 @@ async function withBackup(main, backup) {
 
 // src/catalog.js
 var FIRST_YEAR = 1995;
-var YEARS_PER_TAB = 8;
 var MAX_TABS = 8;
+var MAX_ROWS = 20;
+var FIXED_TABS = ["inicio", "peliculas", "series", "animes", "generos", "plataformas"];
+var TAB_TEXT = { inicio: "tabHome", peliculas: "rowMovies", series: "rowSeries", animes: "tabAnime", generos: "tabGenres", plataformas: "tabPlatforms" };
+var GENRE_TEXT = {
+  accion: "action",
+  animacion: "animation",
+  aventura: "adventure",
+  belica: "war",
+  "ciencia-ficcion": "scifi",
+  comedia: "comedy",
+  crimen: "crime",
+  documental: "documentary",
+  drama: "drama",
+  familia: "family",
+  fantasia: "fantasy",
+  historia: "history",
+  misterio: "mystery",
+  musica: "music",
+  romance: "romance",
+  suspense: "thriller",
+  terror: "horror",
+  "action-adventure": "actionAdventure",
+  "sci-fi-fantasy": "scifiFantasy",
+  kids: "kids",
+  reality: "reality",
+  "war-politics": "warPolitics"
+};
+var genreTitle = (slug) => t("genre_" + GENRE_TEXT[slug]);
 var GENRES = [
-  ["accion", "action"],
-  ["animacion", "animation"],
-  ["aventura", "adventure"],
-  ["belica", "war"],
-  ["ciencia-ficcion", "scifi"],
-  ["comedia", "comedy"],
-  ["crimen", "crime"],
-  ["documental", "documentary"],
-  ["drama", "drama"],
-  ["familia", "family"],
-  ["fantasia", "fantasy"],
-  ["historia", "history"],
-  ["misterio", "mystery"],
-  ["musica", "music"],
-  ["romance", "romance"],
-  ["suspense", "thriller"],
-  ["terror", "horror"],
-  ["universo-marvel", "marvel"],
-  ["peliculas-de-dc-comics-online-cinecalidad", "dc"]
+  "accion",
+  "animacion",
+  "aventura",
+  "belica",
+  "ciencia-ficcion",
+  "comedia",
+  "crimen",
+  "documental",
+  "drama",
+  "familia",
+  "fantasia",
+  "historia",
+  "misterio",
+  "musica",
+  "romance",
+  "suspense",
+  "terror"
 ];
+var MOVIE_GENRES = ["accion", "aventura", "comedia", "drama", "terror", "suspense", "ciencia-ficcion", "animacion", "romance", "crimen", "familia", "fantasia", "misterio"];
+var SERIES_GENRES = ["drama", "comedia", "crimen", "misterio", "action-adventure", "sci-fi-fantasy", "animacion", "kids", "documental", "reality", "familia", "war-politics"];
+var ANIME_GENRES = ["action-adventure", "sci-fi-fantasy", "comedia", "drama", "misterio", "fantasia", "romance", "aventura", "accion", "terror"];
+var PLATFORMS = [
+  ["netflix", "Netflix"],
+  ["disney-plus", "Disney+"],
+  ["amazon-prime-video", "Prime Video"],
+  ["hbo-max", "HBO Max"],
+  ["paramount-plus", "Paramount+"],
+  ["crunchyroll", "Crunchyroll"],
+  ["vix", "ViX"]
+];
+var LANGS = ["latino", "castellano", "subtitulado"];
+var COUNTRIES = [["mexico", "mexico"], ["espana", "espana"], ["colombia", "colombia"], ["argentina", "argentina"], ["corea-del-sur", "koreaSouth"], ["japon", "japan"]];
+var QUALITY_4K = "4k-ultra-hd,web-dl-4k-hdr,web-dl-4k,web-dl-4k-hdr10";
+var CATEGORY_GENRES = ["accion", "comedia", "drama", "terror", "animacion", "ciencia-ficcion", "romance", "suspense", "aventura", "familia"];
 async function listPage(ref, page) {
+  if (/^[tf]:/.test(ref)) return list2(ref, page);
   return (await withBackup(() => list(ref, page), () => list2(ref, page))).value;
 }
 var pageOf2 = (cursor) => Math.max(1, parseInt(cursor || "1", 10) || 1);
@@ -702,37 +791,62 @@ function home() {
   ]);
 }
 function yearTabs(now = (/* @__PURE__ */ new Date()).getFullYear()) {
+  const count = MAX_TABS - FIXED_TABS.length;
+  const per = Math.min(MAX_ROWS, Math.ceil((now - FIRST_YEAR + 1) / count));
   const tabs = [];
-  for (let to = now; to >= FIRST_YEAR && tabs.length < MAX_TABS - 1; to -= YEARS_PER_TAB) {
-    const from = Math.max(FIRST_YEAR, to - YEARS_PER_TAB + 1);
+  for (let to = now; to >= FIRST_YEAR && tabs.length < count; to -= per) {
+    const from = Math.max(FIRST_YEAR, to - per + 1);
     const years = [];
     for (let y = to; y >= from; y--) years.push(y);
     tabs.push({ id: "y" + to, label: `${to} \u2013 ${from}`, years });
   }
   return tabs;
 }
-async function section(arg) {
-  const years = yearTabs();
-  const tabs = [{ id: "inicio", label: t("tabHome") }, ...years.map(({ id, label }) => ({ id, label }))];
-  const wanted = years.find((y) => y.id === (arg && arg.tab));
-  if (wanted) {
-    const rows2 = await rowsOf(wanted.years.map((y) => ({ id: "y" + y, title: String(y), ref: "y:" + y })));
-    return { tabs, tab: wanted.id, rows: rows2 };
+var byGenre = (prefix, type, genres) => genres.map((g) => ({ id: `${prefix}-${g}`, title: genreTitle(g), ref: `f:${type}:genres:${g}` }));
+function tabRows(tab, now = (/* @__PURE__ */ new Date()).getFullYear()) {
+  switch (tab) {
+    case "peliculas":
+      return [{ id: "movies", title: t("rowLatest"), ref: "l:movies" }, ...byGenre("m", "movies", MOVIE_GENRES)];
+    case "series":
+      return [{ id: "series", title: t("rowLatest"), ref: "l:series" }, ...byGenre("s", "tvshows", SERIES_GENRES)];
+    case "animes":
+      return [{ id: "anime", title: t("rowLatest"), ref: "t:animes" }, ...byGenre("a", "animes", ANIME_GENRES)];
+    case "generos":
+      return GENRES.map((g) => ({ id: "g-" + g, title: genreTitle(g), ref: "g:" + g }));
+    case "plataformas":
+      return PLATFORMS.map(([slug, name]) => ({ id: "p-" + slug, title: name, ref: `f:any:providers:${slug}` }));
+    default:
+      return [
+        { id: "latest", title: t("rowLatest"), ref: "l:home" },
+        { id: "y" + now, title: t("rowReleases", { year: now }), ref: "y:" + now },
+        { id: "movies", title: t("rowMovies"), ref: "l:movies" },
+        { id: "series", title: t("rowSeries"), ref: "l:series" },
+        { id: "anime", title: t("rowAnime"), ref: "t:animes" },
+        { id: "novels", title: t("rowNovels"), ref: "t:novels" }
+      ];
   }
+}
+function sectionTabs(now = (/* @__PURE__ */ new Date()).getFullYear()) {
+  return [...FIXED_TABS.map((id) => ({ id, label: t(TAB_TEXT[id]) })), ...yearTabs(now).map(({ id, label }) => ({ id, label }))];
+}
+async function section(arg) {
   const now = (/* @__PURE__ */ new Date()).getFullYear();
-  const rows = await rowsOf([
-    { id: "latest", title: t("rowLatest"), ref: "l:home" },
-    { id: "movies", title: t("rowMovies"), ref: "l:movies" },
-    { id: "series", title: t("rowSeries"), ref: "l:series" },
-    { id: "y" + now, title: t("rowReleases", { year: now }), ref: "y:" + now }
-  ]);
-  return { tabs, tab: "inicio", rows };
+  const wanted = arg && arg.tab || "inicio";
+  const yearTab = yearTabs(now).find((y) => y.id === wanted);
+  const tab = yearTab ? yearTab.id : FIXED_TABS.includes(wanted) ? wanted : "inicio";
+  const defs = yearTab ? yearTab.years.map((y) => ({ id: "y" + y, title: String(y), ref: "y:" + y })) : tabRows(tab, now);
+  return { tabs: sectionTabs(now), tab, rows: await rowsOf(defs) };
 }
 async function categories() {
   return [
     { id: "movies", title: t("allMovies"), ref: "l:movies" },
     { id: "series", title: t("allSeries"), ref: "l:series" },
-    ...GENRES.map(([slug, key]) => ({ id: "g-" + slug, title: t("genre_" + key), ref: "g:" + slug }))
+    { id: "anime", title: t("allAnime"), ref: "t:animes" },
+    { id: "novels", title: t("allNovels"), ref: "t:novels" },
+    ...LANGS.map((l) => ({ id: "l-" + l, title: t("lang_" + l), ref: `f:any:lang:${l}` })),
+    ...COUNTRIES.map(([slug, key]) => ({ id: "c-" + slug, title: t("country_" + key), ref: `f:any:country:${slug}` })),
+    { id: "q-4k", title: t("quality4k"), ref: `f:any:quality:${QUALITY_4K}` },
+    ...CATEGORY_GENRES.map((g) => ({ id: "g-" + g, title: genreTitle(g), ref: "g:" + g }))
   ];
 }
 async function search3(query) {
