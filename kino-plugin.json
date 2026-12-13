@@ -1,9 +1,9 @@
 {
   "id": "cinecalidad",
   "name": "CineCalidad",
-  "version": "1.6.1",
+  "version": "1.6.2",
   "telemetry": true,
-  "apiVersion": 30,
+  "apiVersion": 31,
   "entry": "plugin.js",
   "icon": "icon.png",
   "description": "Películas, series, animes y novelas en español latino de CineCalidad: pantalla propia con destacados y filtros combinables por género, año, plataforma, idioma, país y calidad, con un segundo sitio de respaldo. Plugin no oficial.",
@@ -127,6 +127,9 @@
   },
   "signature": {
     "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    "value": "3396a90d70373e1c5211b83a0b3d13bfe146f2b14f8ff5ad826546b24c4824b8b9d0481ad108e6faf9d59e9f14227a9f0a4a3e2c19fc00bfc9ad3628ffab100a"
-  }
+    "value": "c307ce45a152808f067d456c2b05f132622b1cf87a71971009507ed4523c971cf7720c5a7b01b08ba2d0c42555f3f8f5bb6a946cf8511968d20fff9c2a8d370d"
+  },
+  "bundles": [
+    "xuper-plugin/kino-plugin-kino-resolver"
+  ]
 }

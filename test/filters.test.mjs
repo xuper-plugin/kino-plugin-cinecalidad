@@ -57,7 +57,7 @@ test("the sheet and its answer pass Kino's rules on phone and TV, in both langua
       const button = nodes(scroll.children[1].children[0]).find((n) => n.key === "filtersButton");
       assert.equal(button.labelText, "Filtros", "a labelled button right under the slider");
       assert.deepEqual(button.onPressed, { ui: [{ open: SHEET }] });
-      const r = kit.checkScreenTree(fold(tree), lang, undefined, { apiVersion: 30, settings: SETTINGS });
+      const r = kit.checkScreenTree(fold(tree), lang, undefined, { apiVersion: 31, settings: SETTINGS });
       assert.deepEqual(r.dropped, [], `${device}/${lang}`);
       const answer = await s.screenEvent({ name: "applyFilters", state: { inputs: { fType: "animes", fGenres: ["comedia"] } } });
       assert.deepEqual(kit.checkScreenAnswer(fold(answer), lang, {}).dropped, [], `${device}/${lang} answer`);

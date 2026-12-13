@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { validate } from "../validate.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const fixtures = join(here, "..", "..", "fixtures", "protocol");
+const fixtures = join(here, "..", "..", "..", "docs", "plugins", "fixtures", "protocol");
 const providerDir = join(fixtures, "provider");
 const consumerDir = join(fixtures, "consumer");
 const run = join(here, "..", "run.mjs");

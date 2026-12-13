@@ -31,11 +31,11 @@ const manifest = (extra = {}) => JSON.stringify({
 });
 
 test("contract.json is the one the app pins", () => {
-  assert.equal(contract.apiVersion, 30);
+  assert.equal(contract.apiVersion, 38);
   // apiVersion 5 stays what Kino 0.9.45 made it: the author-signed entry, nothing else.
   assert.equal(contract.manifest.signature.apiVersion, 5);
-  assert.deepEqual(contract.capabilities.names, ["search", "home", "browse", "episodes", "resolve", "download", "drm", "channels", "migrate", "scopedSearch", "meta", "subtitles", "tracking", "segments", "lyrics", "playlists", "externalResolve", "nuvio", "syncProvider", "socket", "byteSource", "storageLarge", "catalog", "qrScan", "imageSource", "screen", "library", "playerPanelTab", "playerControl", "playerSlot", "room", "schedule", "ai", "shared", "identity", "vault", "notifications", "coins", "pluginStore", "files", "progress"]);
-  assert.deepEqual(contract.capabilities.declarative, ["download", "drm", "scopedSearch", "externalResolve", "nuvio", "socket", "storageLarge", "catalog", "qrScan", "library", "playerControl", "room", "ai", "shared", "identity", "vault", "notifications", "coins", "files", "progress"]);
+  assert.deepEqual(contract.capabilities.names, ["search", "home", "browse", "episodes", "resolve", "download", "drm", "channels", "migrate", "scopedSearch", "meta", "subtitles", "tracking", "segments", "lyrics", "playlists", "externalResolve", "nuvio", "syncProvider", "socket", "byteSource", "storageLarge", "catalog", "qrScan", "imageSource", "screen", "library", "playerPanelTab", "playerControl", "playerSlot", "room", "schedule", "ai", "shared", "identity", "vault", "notifications", "coins", "pluginStore", "files", "progress", "manage", "queue", "homeWidget"]);
+  assert.deepEqual(contract.capabilities.declarative, ["download", "drm", "scopedSearch", "externalResolve", "nuvio", "socket", "storageLarge", "catalog", "qrScan", "library", "playerControl", "room", "ai", "shared", "identity", "vault", "notifications", "coins", "files", "progress", "manage", "queue"]);
   assert.deepEqual(contract.permissions, []);
 });
 
@@ -57,6 +57,8 @@ test("manifest rules and Spanish messages match the app", () => {
     [{ apiVersion: 2, hosts: [{ host: "*.example.com", insecureHttp: true }] }, "hosts", 'A host with "insecureHttp" can\'t have a wildcard ("*.")'],
     [{ apiVersion: 2, hosts: [{ host: "nas.local", insecureHttp: true }] }, "hosts", 'The domain "nas.local" is not allowed'],
     [{ id: "live" }, "id", 'The id "live" is reserved by Kino'],
+    // "kino-user": the plugin id of Kino's own theme choice "Tu tema" (kino-user/own).
+    [{ id: "kino-user" }, "id", 'The id "kino-user" is reserved by Kino'],
     // The app's version regex bounds each segment to 6 digits (Regex("^(0|[1-9]\\d{0,5})...")); a
     // hand-typed unbounded copy would wrongly accept this.
     [{ version: "1234567.0.0" }, "version", 'The "version" field must look like 1.2.3'],
@@ -155,11 +157,7 @@ test("validate() reports the palette guardrails as notes", async () => {
   }
 });
 
-// These tests read files of the Kino repo itself (docs/plugins/, plugins/archive-org, its .gitignore). A template does
-// not carry them, so they are skipped here and run in the Kino repo.
-const NEEDS_KINO_REPO = "needs files of the Kino repo that this template does not have";
-
-test("the archive-org plugin passes the kit's checks", { skip: NEEDS_KINO_REPO }, async () => {
+test("the archive-org plugin passes the kit's checks", async () => {
   const r = await validate(archive);
   assert.deepEqual(r.problems, []);
 });
@@ -198,7 +196,7 @@ test("validate.mjs's CLI reports the app's refusal instead of crashing on the mo
   }
 });
 
-test("validate() reports a problem instead of throwing when --replay points at a missing file", { skip: NEEDS_KINO_REPO }, async () => {
+test("validate() reports a problem instead of throwing when --replay points at a missing file", async () => {
   const r = await validate(archive, { run: "search", args: ["algo"], replay: join(here, "does-not-exist.json") });
   assert.equal(r.ok, false);
   assert.ok(r.problems.some((p) => p.includes("not found")));
@@ -296,7 +294,7 @@ test("kino.ws frames as hex or base64 strings: the app's answers and refusals, w
   });
 });
 
-test("the README's encoded-frames example runs as written against an echo socket", { skip: NEEDS_KINO_REPO }, async () => {
+test("the README's encoded-frames example runs as written against an echo socket", async () => {
   const readme = readFileSync(README_PATH, "utf8");
   const guide = readme.slice(readme.indexOf("**Frames as strings: `{ encoding: \"hex\" | \"base64\" }`.**"), readme.indexOf("**`byteSource`: a stream the plugin serves.**"));
   const [example] = [...guide.matchAll(/```js\n([\s\S]*?)```/g)].map((x) => x[1]);
@@ -336,6 +334,13 @@ test("crypto byte ops (apiVersion 13): IGE round-trips, modPow and gunzip behave
   assert.equal(c.modPow("2", "00", "7"), "01");
   assert.equal(c.gunzip(gzipSync("hola").toString("base64")), "hola");
   assert.throws(() => c.gunzip("AAAA"), (e) => e.message === "invalid crypto operation");
+});
+
+test("crypto gunzip inflates past the 5 MB data cap, up to 15 MB like the app", () => {
+  const c = createKino(JSON.parse(manifest({ apiVersion: 13 }))).kino.crypto;
+  const z = (mb) => gzipSync(Buffer.alloc(mb * 1024 * 1024)).toString("base64");
+  assert.equal(c.gunzip(z(6), { outputEncoding: "hex" }).length, 6 * 1024 * 1024 * 2);
+  assert.throws(() => c.gunzip(z(16)), (e) => e.code === "crypto_error" && e.message === "the unzipped data is over 15 MB");
 });
 
 test("crypto convert and aesIgeVerify (apiVersion 13) behave like the app", () => {
@@ -605,7 +610,7 @@ test("storageLarge (apiVersion 13): 16 MB in total, 2 MB per value, 1000 keys of
   many.storage.set("k0", "rewritten"); // an existing key is no new key
 });
 
-test("kino.catalog (apiVersion 13): the shared vectors give the app's answers, to the byte", { skip: NEEDS_KINO_REPO }, () => {
+test("kino.catalog (apiVersion 13): the shared vectors give the app's answers, to the byte", () => {
   const vectors = JSON.parse(readFileSync(join(here, "..", "..", "..", "docs", "plugins", "catalog-vectors.json"), "utf8"));
   const state = newCatalogState();
   const canonical = (v) => (Array.isArray(v) ? v.map(canonical) : v !== null && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonical(v[k])])) : v);
@@ -697,7 +702,7 @@ function fakeLibrary(videos, pageSizes) {
   return lib;
 }
 
-test("the README's catalog mini-plugin runs as written: messy captions, batches of 500, indexing outside search", { skip: NEEDS_KINO_REPO }, async () => {
+test("the README's catalog mini-plugin runs as written: messy captions, batches of 500, indexing outside search", async () => {
   const [mini] = catalogGuideBlocks();
   const head = mini.split("\n")[0];
   assert.ok(head.startsWith("// kino-plugin.json (the parts that matter): "), head);
@@ -775,7 +780,7 @@ test("the README's catalog mini-plugin runs as written: messy captions, batches 
   }
 });
 
-test("the catalog guide's search snippet and kino.d.ts's catalog examples run as written", { skip: NEEDS_KINO_REPO }, async () => {
+test("the catalog guide's search snippet and kino.d.ts's catalog examples run as written", async () => {
   const [, searches] = catalogGuideBlocks();
   assert.ok(searches.includes("kino.catalog.search"), "the README's search snippet");
   const { kino } = createKino(JSON.parse(manifest({ apiVersion: 13, capabilities: ["search", "resolve", "catalog"] })));
@@ -1093,6 +1098,14 @@ test("checkOutput drops what the app drops", () => {
   assert.equal(lan.value.expiresInSeconds, 0);
 });
 
+test("resolve: startAtMs is kept for a live channel only, in 1..86400000 and whole", () => {
+  const m = JSON.parse(manifest());
+  const url = "https://example.com/v.m3u8";
+  assert.equal(checkOutput("resolve", { url, startAtMs: 90000 }, m, [], { liveChannel: true }).value.startAtMs, 90000);
+  for (const bad of [0, -1, 86400001, 1.5, "9"]) assert.equal("startAtMs" in checkOutput("resolve", { url, startAtMs: bad }, m, [], { liveChannel: true }).value, false);
+  assert.equal("startAtMs" in checkOutput("resolve", { url, startAtMs: 90000 }, m).value, false);
+});
+
 test("checkOutput keeps a live item only for an apiVersion 2 plugin, and never its duration", () => {
   const items = [
     { id: "c1", ref: "ch-1", title: "Canal Uno", kind: "live", runtimeMinutes: 120 },
@@ -1219,6 +1232,57 @@ test("checkOutput accepts a widevine drm block only for a plugin that declares d
   const both = checkOutput("resolve", { ...stream, audioTracks: [{ lang: "es", url: "https://example.com/a.aac" }, { lang: "en", url: "https://evil.example/a.aac" }] }, withDrm).value;
   assert.equal(both.drm.licenseUrl, "https://example.com/lic");
   assert.deepEqual(both.audioTracks.map((a) => a.lang), ["es"]);
+});
+
+test("checkOutput reads ClearKey and a DRM list from apiVersion 24, as the app does", () => {
+  const ID = "0123456789abcdef0123456789abcdef", KEY = "00112233445566778899aabbccddeeff";
+  const m24 = { ...JSON.parse(manifest({ apiVersion: 24 })), capabilities: ["search", "resolve", "drm"] };
+  const m23 = { ...m24, apiVersion: 23 };
+  const ck = (id = ID, key = KEY) => ({ type: "clearkey", keys: { [id]: key } });
+  const wv = (host = "example.com", path = "lic") => ({ type: "widevine", licenseUrl: `https://${host}/${path}` });
+  const run = (drm, m = m24) => checkOutput("resolve", { url: "https://example.com/v.mpd", drm }, m);
+  // a clearkey block: pairs lowercased, a UUID id normalised
+  assert.deepEqual(run({ type: "clearkey", keys: { "01234567-89AB-CDEF-0123-456789abcdef": KEY.toUpperCase() } }).value.drm, { type: "clearkey", keys: { [ID]: KEY } });
+  // below 24 it refuses as before; a list too
+  assert.throws(() => run(ck(), m23), /the video uses a DRM Kino doesn't support/);
+  assert.throws(() => run([wv()], m23), /the video's DRM is not valid/);
+  // a list keeps its order and drops bad entries
+  const l = run([wv("evil.example"), ck(), { type: "playready", licenseUrl: "https://example.com/l" }, wv()]);
+  assert.deepEqual(l.value.drmOptions.map((d) => d.type), ["clearkey", "widevine"]);
+  assert.deepEqual(l.value.drm, l.value.drmOptions[0]);
+  assert.equal(l.drops.length, 2);
+  // no valid entry, or every entry failing
+  assert.throws(() => run([{ type: "playready" }]), /the video's DRM is not valid/);
+  assert.throws(() => run([wv("evil.example"), wv("other.example"), ck(ID, "0".repeat(30))]), /the video's DRM is not valid/);
+  // capped at four options and eight pairs
+  assert.equal(run([1, 2, 3, 4, 5, 6].map((i) => wv("example.com", `l${i}`))).value.drmOptions.length, 4);
+  const pairs = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => [i.toString(16).padStart(32, "0"), (i + 100).toString(16).padStart(32, "0")]));
+  assert.equal(Object.keys(run({ type: "clearkey", keys: pairs }).value.drm.keys).length, 8);
+  // a 30-digit key drops the pair; with none left a single block refuses
+  assert.deepEqual(run({ type: "clearkey", keys: { [ID]: "0".repeat(30), ["1".repeat(32)]: KEY } }).value.drm.keys, { ["1".repeat(32)]: KEY });
+  assert.throws(() => run({ type: "clearkey", keys: { [ID]: "0".repeat(30) } }), /the video's DRM is not valid/);
+  // other DRM-shaped keys still refuse next to a list
+  assert.throws(() => checkOutput("resolve", { url: "https://example.com/v.mpd", drm: [wv()], license: "x" }, m24), /the video has DRM/);
+  // a single widevine block still has no drmOptions key
+  assert.equal("drmOptions" in run(wv()).value, false);
+});
+
+test("checkOutput keeps a stream subtitle's inline text (apiVersion 25) like the app: format needed, capped in bytes, text wins over url", () => {
+  const m = validateManifest(manifest({ apiVersion: 25, capabilities: ["search", "resolve"] })).manifest;
+  const vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHi";
+  assert.equal(contract.output.maxSubtitleTextBytes, 2000000);
+  const stream = (subtitles) => checkOutput("resolve", { url: "https://example.com/v.mp4", subtitles }, m).value.subtitles;
+  assert.deepEqual(stream([{ lang: "en", format: "vtt", text: vtt }]), [{ lang: "en", url: "", format: "vtt", text: vtt }]);
+  // Over the cap in UTF-8 bytes (not characters; the whole answer is also capped at maxResultChars): dropped, the other tracks stay.
+  const big = "é".repeat(contract.output.maxSubtitleTextBytes / 2 + 1);
+  assert.deepEqual(stream([{ lang: "en", format: "vtt", text: big }, { lang: "es", url: "https://example.com/s.vtt" }]).map((t) => t.lang), ["es"]);
+  assert.equal(stream([{ lang: "en", format: "srt", text: "é".repeat(contract.output.maxSubtitleTextBytes / 2) }]).length, 1);
+  // Text wins over a url on the same entry: exactly one track, the inline one.
+  assert.deepEqual(stream([{ lang: "en", format: "vtt", url: "https://example.com/s.vtt", text: "WEBVTT" }]), [{ lang: "en", url: "", format: "vtt", text: "WEBVTT" }]);
+  // Text with a blank or unknown format is dropped.
+  assert.equal(stream([{ lang: "en", text: "x" }, { lang: "en", format: "ass", text: "x" }, { lang: "en", format: "", text: "x" }]).length, 0);
+  // A blank text is no inline track: the url path is unchanged.
+  assert.deepEqual(stream([{ lang: "es", url: "https://example.com/s.vtt", text: "  " }]).map((t) => t.url), ["https://example.com/s.vtt"]);
 });
 
 test("checkOutput lets a stream, its subtitles, audio and license use http only on a host declared insecureHttp", () => {
@@ -1537,6 +1601,22 @@ test("apiVersion 3: channels validates only on v3, and needs liveCategories + li
   }
 });
 
+test("a liveChannels inline stream reads ClearKey and a DRM list from apiVersion 24, as the app does", () => {
+  const ID = "0123456789abcdef0123456789abcdef", KEY = "00112233445566778899aabbccddeeff";
+  const m24 = { ...JSON.parse(manifest({ apiVersion: 24, hosts: ["cdn.example.com"] })), capabilities: ["home", "resolve", "channels", "drm"] };
+  const m23 = { ...m24, apiVersion: 23 };
+  const ck = { type: "clearkey", keys: { [ID]: KEY } };
+  const items = { items: [
+    { id: "list", title: "List", stream: { url: "https://cdn.example.com/a.mpd", drm: [ck] } },
+    { id: "one", title: "One", stream: { url: "https://cdn.example.com/b.mpd", drm: ck } },
+  ] };
+  const at24 = checkOutput("liveChannels", items, m24).value.items;
+  assert.deepEqual(at24.map((c) => c.id), ["list", "one"]);
+  assert.deepEqual(at24.map((c) => c.stream.drm), [ck, ck]);
+  // below 24 the channel is dropped, as the app drops it
+  assert.deepEqual(checkOutput("liveChannels", items, m23).value.items, []);
+});
+
 test("checkOutput reads liveCategories, liveChannels and guide as the app does", () => {
   const m = { ...JSON.parse(manifest({ apiVersion: 3 })), capabilities: ["home", "resolve", "channels"] };
   const cats = checkOutput("liveCategories", [{ id: "news", title: "Noticias", country: "co" }, { id: "news", title: "x" }, { id: "a", title: "A", adult: true }], m);
@@ -1709,7 +1789,7 @@ test("subtitles: run.mjs builds the app's argument, checkOutput keeps what the a
     { lang: "es", url: "https://example.com/a.srt", format: "srt", label: "x".repeat(80), translated: true },
     { lang: "es", url: "https://example.com/a.srt" },
     { lang: "en", url: "https://elsewhere.org/b.srt" },
-    { lang: "", url: "https://example.com/c.vtt", format: "ass" },
+    { lang: "", url: "https://example.com/c.vtt", format: "xyz" },
   ], m);
   assert.deepEqual(out.value, [
     { lang: "es", url: "https://example.com/a.srt", format: "srt", label: "x".repeat(contract.output.maxSubtitleLabelChars), translated: true },
@@ -1826,7 +1906,7 @@ test("secrets: parsed with apiVersion 4, ignored below it, and its Spanish messa
 });
 
 test("migrate: a consent line, and an update that adds it re-asks like any new reach", () => {
-  assert.deepEqual(contract.capabilities.needsApproval, ["download", "drm", "channels", "migrate", "tracking", "nuvio", "syncProvider", "library", "playerPanelTab", "playerControl", "room", "schedule", "ai", "identity", "notifications", "coins", "pluginStore"]);
+  assert.deepEqual(contract.capabilities.needsApproval, ["download", "drm", "channels", "migrate", "tracking", "nuvio", "syncProvider", "library", "playerPanelTab", "playerControl", "room", "schedule", "ai", "identity", "notifications", "coins", "pluginStore", "manage", "queue"]);
   assert.deepEqual(consentLines(validateManifest(manifest({ apiVersion: 6, capabilities: ["search", "resolve", "migrate"] })).manifest),
     [{ text: "Revisar lo que tienes guardado (biblioteca, historial, favoritos) para pasarlo a este plugin", danger: false }]);
 });
@@ -2727,7 +2807,7 @@ test("init scaffolds a .gitignore for the kit's local storage, cookies and secre
   }
 });
 
-test("the repo's own .gitignore excludes the kit's local secrets file too", { skip: NEEDS_KINO_REPO }, () => {
+test("the repo's own .gitignore excludes the kit's local secrets file too", () => {
   const gi = readFileSync(join(here, "..", "..", "..", ".gitignore"), "utf8");
   assert.ok(gi.includes("plugins/**/.kino-secrets.json"), gi);
 });
@@ -4296,7 +4376,7 @@ test("the guide's kino.fetch limits row names every fetch limit the app enforces
 // apiVersion 5 is Kino 0.9.45's (the author's signature, nothing else): a v5 manifest using an apiVersion 6
 // field is refused, or reads it exactly as those apps do (an unknown field, ignored).
 test("apiVersion 5 manifests read as Kino 0.9.45 and 0.9.46 read them: every apiVersion 6 field is refused or ignored", () => {
-  assert.equal(contract.maxApiVersion, 30);
+  assert.equal(contract.maxApiVersion, 38);
   const v5 = (extra) => validateManifest(manifest({ apiVersion: 5, ...extra }));
   const ignored = v5({ debug: true, section: { label: "Mía" }, theme: { accent: "#3D5AFE" } });
   assert.equal(ignored.ok, true);
@@ -4318,7 +4398,7 @@ test("apiVersion 5 manifests read as Kino 0.9.45 and 0.9.46 read them: every api
 // apiVersion 5 shipped in Kino 0.9.45 (signature.fromApp); 6 first ships in 0.9.50 (nothing ships until the built-in source removal is done).
 test("each apiVersion above 4 names the Kino it first ships in, and validate's note reads it", async () => {
   assert.equal(contract.manifest.signature.fromApp, "0.9.45");
-  assert.deepEqual(contract.apiVersionFromApp, { "6": "0.9.50", "7": "0.9.51", "8": "0.9.54", "9": "0.9.55", "10": "0.9.65", "11": "0.9.66", "12": "0.9.74", "13": "0.9.74", "14": "0.9.74", "15": "0.9.77", "16": "0.9.78", "17": "0.9.81", "18": "0.9.81", "19": "0.9.81", "20": "0.9.81", "21": "0.9.82", "22": "0.9.83", "23": "0.9.83", "24": "0.9.85", "25": "0.9.86", "26": "0.9.87", "27": "0.9.88", "28": "0.9.90", "29": "0.9.91", "30": "0.9.91" });
+  assert.deepEqual(contract.apiVersionFromApp, { "6": "0.9.50", "7": "0.9.51", "8": "0.9.54", "9": "0.9.55", "10": "0.9.65", "11": "0.9.66", "12": "0.9.74", "13": "0.9.74", "14": "0.9.74", "15": "0.9.77", "16": "0.9.78", "17": "0.9.81", "18": "0.9.81", "19": "0.9.81", "20": "0.9.81", "21": "0.9.82", "22": "0.9.83", "23": "0.9.83", "24": "0.9.85", "25": "0.9.86", "26": "0.9.87", "27": "0.9.88", "28": "0.9.90", "29": "0.9.91", "30": "0.9.91", "31": "0.9.93", "32": "0.9.93", "33": "0.9.93", "34": "0.9.93", "35": "0.9.94", "36": "0.9.95", "37": "0.9.96", "38": "0.9.97" });
   const dir = mkdtempSync(join(tmpdir(), "kino-from-app-"));
   try {
     writeFileSync(join(dir, "plugin.js"), "export async function search(){ return { items: [] } }\nexport async function resolve(){ return { url: 'https://example.com/a.m3u8' } }");
@@ -4583,11 +4663,16 @@ test("browser pages: its own wider line, true keeps the old one, and page answer
   assert.equal(v({ browser: true }).manifest.browserPages, false);
   assert.equal(v({ browser: "pages" }, 5).manifest.browser, false);
   assert.deepEqual(v({ browser: "page" }), { ok: false, field: "browser", message: contract.manifest.browser.notBooleanMessage });
-  assert.equal(contract.maxApiVersion, 30);
+  assert.equal(contract.maxApiVersion, 38);
   assert.equal(v({}, 28).ok, true);
   assert.equal(v({}, 29).ok, true);
   assert.equal(v({}, 30).ok, true);
-  assert.equal(v({}, 31).ok, false);
+  assert.equal(v({}, 31).ok, true);
+  assert.equal(v({}, 32).ok, true);
+  assert.equal(v({}, 35).ok, true);
+  assert.equal(v({}, 36).ok, true);
+  assert.equal(v({}, 38).ok, true);
+  assert.equal(v({}, 39).ok, false);
   const dir = mkdtempSync(join(tmpdir(), "kino-browser-page-"));
   try {
     writeFileSync(join(dir, "plugin.js"), "export async function search(q){ try { await kino.browser.page('https://example.com/?s=' + q, { waitFor: 'article' }) } catch (e) { return [{ id: e.code, title: e.code, ref: e.code, kind: 'movie' }] } }\nexport async function resolve(){ return { url: 'https://example.com/a.m3u8' } }");
@@ -5127,7 +5212,7 @@ test("catalogOnly: resolve may be left out, one of home/browse/search/meta is ne
   assert.deepEqual(validateManifest(manifest({ capabilities: ["home"] })), { ok: false, field: "capabilities", message: 'The plugin must declare "resolve"' });
   assert.equal(contract.additiveFromApp.catalogOnly, "0.9.54");
   // No apiVersion of its own: catalogOnly is valid at every apiVersion.
-  assert.equal(contract.apiVersion, 30);
+  assert.equal(contract.apiVersion, 38);
 });
 
 test("catalogOnly: validate prints the consent line and what an older Kino does with it", async () => {
@@ -5573,7 +5658,7 @@ function fakeLoginService() {
   return svc;
 }
 
-test("the README's QR login recipe runs as written: the TV shows a refreshable code, the phone scans and accepts it", { skip: NEEDS_KINO_REPO }, async () => {
+test("the README's QR login recipe runs as written: the TV shows a refreshable code, the phone scans and accepts it", async () => {
   const [recipe] = qrGuideBlocks();
   const head = recipe.split("\n")[0];
   assert.ok(head.startsWith("// kino-plugin.json (the parts that matter): "), head);
@@ -5710,7 +5795,7 @@ test("the consent sheet names a sync provider as the app does: always red, the p
 });
 
 test("a standalone set may carry socket, storageLarge, catalog and qrScan (apiVersion 13), as ManifestParser.isStandaloneSet", () => {
-  assert.deepEqual(contract.capabilities.standaloneSupplements, ["socket", "storageLarge", "catalog", "qrScan", "room", "schedule", "ai", "shared", "playerControl", "identity", "vault", "notifications", "coins", "files", "progress"]);
+  assert.deepEqual(contract.capabilities.standaloneSupplements, ["socket", "storageLarge", "catalog", "qrScan", "room", "schedule", "ai", "shared", "playerControl", "identity", "vault", "notifications", "coins", "files", "progress", "manage"]);
   // Every supplement is declarative but schedule (Task 8q), which exports job.
   for (const c of contract.capabilities.standaloneSupplements) if (c !== "schedule") assert.ok(contract.capabilities.declarative.includes(c), c);
   const v = (capabilities, extra = {}) => validateManifest(JSON.stringify({ id: "sp", name: "S", version: "1.0.0", apiVersion: 13, entry: "plugin.js", hosts: ["x.example"], capabilities, ...extra }));
@@ -5891,4 +5976,81 @@ test("redacting a repeated-pattern sealed value over 2 MB stays linear (Task 7i-
   const rest = t.split(marker).join("");
   assert.ok(marker.startsWith(rest), `left: ${rest.slice(0, 40)}`);
   assert.ok(ms < 2000, `took ${ms} ms`);
+});
+
+test("crypto xor and sha256-ctr (Kino 0.9.95) behave like the app", () => {
+  const c = createKino(JSON.parse(manifest({ apiVersion: 13 }))).kino.crypto;
+  const err = (fn, msg) => assert.throws(fn, (e) => e.code === "crypto_error" && e.message === msg);
+  assert.equal(c.xor("hello", "0102", { keyEncoding: "hex" }), "aWdtbm4=");
+  assert.equal(c.xor("00ff00ff", "ff", { inputEncoding: "hex", keyEncoding: "hex", outputEncoding: "hex" }), "ff00ff00");
+  err(() => c.xor("a", ""), "xor needs a non-empty key");
+  err(() => c.xor("", "a"), "xor needs non-empty data");
+  assert.throws(() => c.xor("a".repeat(5 * 1024 * 1024 + 1), "k"), (e) => e.code === "crypto_error" && /is over/.test(e.message));
+  assert.ok(c.xor("a".repeat(1024 * 1024), "k").length > 0);
+  const key = Buffer.from(Array.from({ length: 32 }, (_, i) => i)).toString("hex"), iv = Buffer.from(Array.from({ length: 12 }, (_, i) => 0xa0 + i)).toString("hex");
+  const o = { keyEncoding: "hex", ivEncoding: "hex", inputEncoding: "hex", outputEncoding: "hex", key, iv };
+  const z = (n) => "00".repeat(n);
+  const le = { bytes: 4, endian: "little" };
+  assert.equal(c.decrypt("sha256-ctr", { ...o, data: z(70), counter: le }), "c23621aaf463e3843cd56c88ee2d896b1922f43b4709b09b9cb1216cde045fe02bdd8b1a2303a548487c1ee4d9bf38cf1194cf916a782b03979045166dcd7a8369c2bc621ae3");
+  assert.equal(c.decrypt("sha256-ctr", { ...o, data: z(70) }), "c23621aaf463e3843cd56c88ee2d896b1922f43b4709b09b9cb1216cde045fe0e419fd611e0b6c4c0735a6245a1325a0a8ccd74e72e3752d16e808d5cd18676483616ce7c4aa");
+  assert.equal(c.decrypt("sha256-ctr", { ...o, data: z(40), counter: { ...le, start: 5 } }), "4d456778ca29d81598ee5e012132eeb131582a0cc52fdf597fdb32fd9f52e660449d3097e9a7d271");
+  assert.equal(c.decrypt("sha256-ctr", { ...o, iv: "", data: z(32), counter: { bytes: 8, endian: "big" } }), "a9d6e500293a88bd38cbe213d07ab71f8cb2258552072a01bdf1c40be527f4d0");
+  const t = { key, iv, keyEncoding: "hex", ivEncoding: "hex", counter: le };
+  assert.equal(c.encrypt("sha256-ctr", { ...t, data: "Kino sha256-ctr test vector" }), "iV9PxdQQi+UO4FqljVn7S21Hh09nf9X46N5T");
+  assert.equal(c.decrypt("sha256-ctr", { ...t, data: "iV9PxdQQi+UO4FqljVn7S21Hh09nf9X46N5T" }), "Kino sha256-ctr test vector");
+  const edge = { ...o, counter: { bytes: 4, start: 4294967295 } };
+  assert.equal(c.decrypt("sha256-ctr", { ...edge, data: z(32) }).length, 64);
+  err(() => c.decrypt("sha256-ctr", { ...edge, data: z(33) }), "sha256-ctr counter overflows its width");
+  err(() => c.encrypt("sha256-ctr", { ...o, data: "00", aad: "00" }), "sha256-ctr does not accept aad");
+  err(() => c.encrypt("sha256-ctr", { ...o, key: "00".repeat(65), data: "00" }), "the sha256-ctr key must be 1 to 64 bytes, it is 65");
+  err(() => c.encrypt("sha256-ctr", { ...o, key: "", data: "00" }), "the sha256-ctr key must be 1 to 64 bytes, it is 0");
+  err(() => c.encrypt("sha256-ctr", { ...o, iv: "00".repeat(65), data: "00" }), "the sha256-ctr iv must be at most 64 bytes, it is 65");
+  err(() => c.encrypt("sha256-ctr", { ...o, data: "00", counter: { bytes: 5 } }), "invalid crypto operation");
+  err(() => c.encrypt("sha256-ctr", { ...o, data: "00", counter: { endian: "middle" } }), "invalid crypto operation");
+  err(() => c.encrypt("sha256-ctr", { ...o, data: "00", counter: { start: -1 } }), "invalid crypto operation");
+  err(() => c.encrypt("sha256-ctr", { ...o, data: "00", counter: { start: 4294967296 } }), "invalid crypto operation");
+  for (const counter of [{ start: 1.5 }, { start: "5" }, { bytes: 4.5 }, { bytes: "4" }, { start: 2 ** 53 }, { bytes: 8, start: 2 ** 53 }, { bytes: 4, start: 4294967296 }, 7, "little", []]) {
+    err(() => c.encrypt("sha256-ctr", { ...o, data: "00", counter }), "invalid crypto operation");
+  }
+  // An omitted or null iv is an empty one; a null counter means the defaults, like the app's prelude dropping null fields.
+  const noIv = { ...o }; delete noIv.iv;
+  assert.equal(c.decrypt("sha256-ctr", { ...noIv, data: z(32) }), c.decrypt("sha256-ctr", { ...o, iv: "", data: z(32) }));
+  assert.equal(c.decrypt("sha256-ctr", { ...o, data: z(32), counter: null, aad: null, iv: null }), c.decrypt("sha256-ctr", { ...o, iv: "", data: z(32) }));
+  // Eight bytes: the last values before 2^53 stay exact.
+  assert.equal(c.decrypt("sha256-ctr", { ...o, data: z(64), counter: { bytes: 8, start: Number.MAX_SAFE_INTEGER - 1 } }).length, 128);
+});
+
+test("crypto xor refuses a sealed value", () => {
+  const { kino } = sealedKino({ tok: "s3cr3t-value" });
+  const m = kino.secret("tok");
+  for (const args of [[m, "k"], ["a", m], ["a" + m, "k"]]) assert.throws(() => kino.crypto.xor(...args), (e) => e.code === "crypto_error" && e.message === "a sealed value can't be used here");
+});
+
+test("kino.fetch connectTo: refused like the app before any network; accepted and ignored otherwise", async () => {
+  const hit = [];
+  const { kino } = createKino(JSON.parse(manifest({ hosts: ["api.example.com"] })), { fetchImpl: async (u) => { hit.push(String(u)); return new Response("ok"); } });
+  assert.equal(kino.fetchConnectTo, true);
+  const refused = (url, connectTo, msg) => assert.rejects(kino.fetch(url, { connectTo }), (e) => e.code === "invalid_request" && e.message === msg);
+  const ipv4 = "connectTo must be a public IPv4 address";
+  await refused("https://api.example.com/", "192.168.1.10", ipv4);
+  await refused("https://api.example.com/", "::1", ipv4);
+  await refused("https://api.example.com/", "example.com", ipv4);
+  await refused("https://api.example.com/", 1, ipv4);
+  await refused("http://api.example.com/", "93.184.216.34", "connectTo needs an https URL");
+  await refused("http://api.example.com/", "192.168.1.10", "connectTo needs an https URL");
+  await refused("http://api.example.com/", "example.com", ipv4);
+  assert.deepEqual(hit, []);
+  assert.equal((await kino.fetch("https://api.example.com/", { connectTo: "93.184.216.34" })).status, 200);
+  assert.equal(hit.length, 1);
+});
+
+test("kino.crypto sha256-ctr: a typed cipher key is accepted, an untyped sealed key is refused", () => {
+  const hex = "0123456789abcdef23456789abcdef01456789abcdef0123";
+  const { dir, file } = withSecretsFile({ typedKey: hex, untyped: hex });
+  const m = JSON.parse(manifest({ secrets: { typedKey: { seal: FAKE_SEAL, use: "cipher-key", encoding: "hex" }, untyped: "x" } }));
+  const { kino } = createKino(m, { secretsFile: file });
+  const want = kino.crypto.encrypt("sha256-ctr", { key: hex, keyEncoding: "hex", data: "hola" });
+  assert.equal(kino.crypto.encrypt("sha256-ctr", { key: kino.secret("typedKey"), data: "hola" }), want);
+  assert.throws(() => kino.crypto.encrypt("sha256-ctr", { key: kino.secret("untyped"), data: "hola" }), (e) => e.code === "crypto_error" && e.message === "a sealed value can't be used here");
+  rmSync(dir, { recursive: true, force: true });
 });

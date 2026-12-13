@@ -284,6 +284,12 @@ test("the manifest's screen.every is read as a root's every: dropped and said, n
   assert.deepEqual(checkScreenTimers(odd.manifest.screen.every).dropped, ["screen: every is not a timer or a list of timers, dropped"]);
 });
 
+test("a timer's steady passes through when true; a non-boolean is said and ignored", () => {
+  assert.deepEqual(checkScreenTimers({ ms: 1000, event: "t", steady: true }), { every: [{ ms: 1000, event: "t", steady: true }], dropped: [] });
+  assert.deepEqual(checkScreenTimers({ ms: 1000, event: "t", steady: false }), { every: [{ ms: 1000, event: "t" }], dropped: [] });
+  assert.deepEqual(checkScreenTimers({ ms: 1000, event: "t", steady: "yes" }), { every: [{ ms: 1000, event: "t" }], dropped: ['screen: every timer 0 steady "yes" is not true or false, ignored'] });
+});
+
 test("a rail or grid drawn all at once keeps its flat cap for load more too", () => {
   const item = { id: "a", ref: "r", title: "T", kind: "movie" };
   const flat = checkScreenTree({ type: "scroll", children: [{ type: "titleGrid", items: [item], onEndReached: { event: "more" } }] });
@@ -720,14 +726,17 @@ test("run.mjs screen --raw prints the plugin's answer untouched", () => {
 
 test("fakeScreenContext: the shape screen(context) gets, overrides merged", () => {
   const c = fakeScreenContext({ device: "tv" });
-  assert.deepEqual(Object.keys(c).sort(), ["activeTheme", "device", "installed", "lang", "route", "size", "state"]);
+  assert.deepEqual(Object.keys(c).sort(), ["activeTheme", "caps", "device", "insets", "installed", "lang", "route", "size", "state"]);
+  assert.deepEqual(c.insets, { top: 0, bottom: 0, left: 0, right: 0 });
+  assert.deepEqual(c.caps, []);
+  assert.deepEqual(fakeScreenContext({ caps: ["immersive"] }).caps, ["immersive"]);
   assert.equal(c.device, "tv");
   assert.deepEqual(c.state.inputs, {});
   // The shapes PluginScreenSession sends (PluginScreenSessionTest pins the app side).
   assert.deepEqual(c.route, { name: "main", params: {} });
   assert.deepEqual(c.size, { widthClass: "compact", heightClass: "medium", orientation: "portrait" });
   assert.equal(c.lang, "es");
-  assert.deepEqual(Object.keys(fakeScreenEvent("open")).sort(), ["activeTheme", "device", "installed", "lang", "name", "route", "state"]);
+  assert.deepEqual(Object.keys(fakeScreenEvent("open")).sort(), ["activeTheme", "caps", "device", "insets", "installed", "lang", "name", "route", "state"]);
 });
 
 // ---------- kino.screen ----------
@@ -1001,4 +1010,33 @@ test("table and twelve columns: cells' children counted and resolved per device,
   assert.equal(row.stackOnNarrow, false, "wrap wins over stackOnNarrow");
   assert.deepEqual([row.children[0].style.span, row.children[0].style.offset], [4, 8]);
   assert.deepEqual([phone.children[1].children[0].style.span, phone.children[1].children[0].style.offset], [12, null]);
+});
+
+// ---------- video (apiVersion 36) ----------
+
+const video = (extra = {}) => ({ type: "video", key: "tv", ...extra });
+const readVideos = (children, apiVersion = 36) => checkScreenTree({ type: "col", children }, "es", undefined, { apiVersion });
+
+test("video: a channel source is kept", () => {
+  const r = readVideos([video({ source: { channel: "hosanna" } })]);
+  assert.deepEqual(r.tree.children.map((c) => [c.type, c.key, c.source]), [["video", "tv", { channel: "hosanna" }]]);
+  assert.deepEqual(r.dropped, []);
+});
+
+test("video: both sources drop the node, logged", () => {
+  const r = readVideos([video({ source: { channel: "a", ref: "b" } })]);
+  assert.equal(r.tree.children.length, 0);
+  assert.ok(r.dropped.some((l) => l.includes("video")));
+});
+
+test("video: the second one is dropped, logged", () => {
+  const r = readVideos([video(), video({ key: "tv2" })]);
+  assert.equal(r.tree.children.length, 1);
+  assert.deepEqual(r.dropped, ["screen: more than 1 video, dropped"]);
+});
+
+test("video: below apiVersion 36 it is dropped, logged", () => {
+  const r = readVideos([video()], 35);
+  assert.equal(r.tree.children.length, 0);
+  assert.deepEqual(r.dropped, ["screen: video needs apiVersion 36, dropped"]);
 });
