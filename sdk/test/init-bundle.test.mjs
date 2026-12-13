@@ -10,6 +10,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { BUNDLE_BUILD_SCRIPT, BUNDLE_BUILT_TEST, scaffold, WITH } from "../init.mjs";
 import { validate } from "../validate.mjs";
 
+const NEEDS_KINO_REPO = "needs files of the Kino repo that this template does not have";
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EXAMPLE = join(HERE, "..", "..", "..", "docs", "plugins", "examples", "watch-party");
 
@@ -22,7 +24,7 @@ function exampleEsbuild() {
   }
 }
 
-test("--bundle writes src/, the build script, package.json and the built check, and no hand-written plugin.js", () => {
+test("--bundle writes src/, the build script, package.json and the built check, and no hand-written plugin.js", { skip: NEEDS_KINO_REPO }, () => {
   const dir = mkdtempSync(join(tmpdir(), "kino-init-bundle-"));
   try {
     const written = scaffold(dir, { id: "mi-plugin", host: "example.org", bundle: true });

@@ -13,7 +13,7 @@ import { jobBudget, jobKino } from "../job.mjs";
 import { callerOf, createProtocolCaller, parseConsumes, parseProvides, parseType, protocolBlocks, validateInput, validateOutput } from "../protocol.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const fixtures = join(here, "..", "..", "..", "docs", "plugins", "fixtures", "protocol");
+const fixtures = join(here, "..", "..", "fixtures", "protocol");
 const providerDir = join(fixtures, "provider");
 const consumerDir = join(fixtures, "consumer");
 const manifestOf = (dir) => JSON.parse(readFileSync(join(dir, "kino-plugin.json"), "utf8"));

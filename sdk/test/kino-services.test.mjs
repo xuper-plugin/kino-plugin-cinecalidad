@@ -8,6 +8,8 @@ import { contract } from "../contract.mjs";
 import { createKino, errorReport, kinoMetaRequest, kinoTmdbRequest, normaliseMetaTitle, pickMetaTitle, signingLane, tokenBucket } from "../kino-shim.mjs";
 import { unguardedBrowserNotes, unguardedServiceNotes } from "../validate.mjs";
 
+const NEEDS_KINO_REPO = "needs files of the Kino repo that this template does not have";
+
 const here = dirname(fileURLToPath(import.meta.url));
 const fixtures = join(here, "..", "..", "..", "docs", "plugins", "fixtures", "kino-services");
 const MANIFEST = { id: "demo", name: "Demo", version: "1.0.0", apiVersion: 1, entry: "plugin.js", hosts: ["example.com"], capabilities: ["search", "resolve"] };
@@ -80,7 +82,7 @@ test("kino.meta: the query is checked like the app does", () => {
   assert.deepEqual(kinoMetaRequest({ type: "movie", ids: { imdb: "tt0133093", trakt: 4, mal: null } }), { type: "movie", ids: { imdb: "tt0133093" } });
 });
 
-test("kino.meta: null by default, a fixture's answer when one is given", async () => {
+test("kino.meta: null by default, a fixture's answer when one is given", { skip: NEEDS_KINO_REPO }, async () => {
   assert.equal(await kinoWith().meta({ type: "movie", ids: { imdb: "tt0133093" } }), null);
   const kino = kinoWith({ metaFixture: join(fixtures, "meta.json") });
   assert.equal((await kino.meta({ type: "movie", ids: { imdb: "tt0133093" } })).ids.tmdb, 603);
@@ -195,7 +197,7 @@ test("kino.tmdb: an answer is cached 10 minutes by path and params", async () =>
   assert.equal(calls.length, 3);
 });
 
-test("kino.tmdb: 40 calls per 10 s per plugin, then rate_limited", async () => {
+test("kino.tmdb: 40 calls per 10 s per plugin, then rate_limited", { skip: NEEDS_KINO_REPO }, async () => {
   const clock = fakeClock();
   const kino = kinoWith({ tmdbFixture: join(fixtures, "tmdb.json"), now: clock.now });
   for (let i = 0; i < contract.kinoTmdb.perWindow; i++) await kino.tmdb("/movie/603");
@@ -204,7 +206,7 @@ test("kino.tmdb: 40 calls per 10 s per plugin, then rate_limited", async () => {
   await kino.tmdb("/movie/603");
 });
 
-test("kino.tmdb: a fixture answers offline, by path and sorted params or by path", async () => {
+test("kino.tmdb: a fixture answers offline, by path and sorted params or by path", { skip: NEEDS_KINO_REPO }, async () => {
   const kino = kinoWith({ tmdbFixture: join(fixtures, "tmdb.json") });
   assert.equal((await kino.tmdb("/trending/movie/week", { language: "es-MX" })).results[0].id, 603);
   assert.equal((await kino.tmdb("/movie/603", { language: "es-MX" })).imdb_id, "tt0133093");

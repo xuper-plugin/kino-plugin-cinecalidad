@@ -12,7 +12,7 @@ import { isPlaceholderHost, placeholderHostWarnings, validate } from "../validat
 
 const SDK = join(dirname(fileURLToPath(import.meta.url)), "..");
 const INIT = join(SDK, "init.mjs");
-const CONTRACT = join(SDK, "..", "..", "docs", "plugins", "contract.json");
+const CONTRACT = join(SDK, "..", "contract.json");
 const node = (args, cwd) => spawnSync(process.execPath, args, { encoding: "utf8", cwd, env: childEnv() });
 /** This runner's env without its child-test marker, so a nested `node --test` reports on its own (TAP) like an author's. */
 function childEnv() {
