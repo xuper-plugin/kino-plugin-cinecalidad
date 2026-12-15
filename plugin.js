@@ -2007,13 +2007,14 @@ async function resolverInstalled() {
   }
 }
 async function viaResolver(url, referer) {
-  if (!kino.plugins || typeof kino.plugins.call !== "function") return { streams: [], error: "no_protocol" };
+  if (!kino.plugins || typeof kino.plugins.call !== "function") return { streams: [], subtitles: [], error: "no_protocol" };
   try {
     const r = await kino.plugins.call("resolver", "resolve", { url, referer });
-    return { streams: Array.isArray(r && r.streams) ? r.streams : [], error: r && r.error || "" };
+    const subtitles = (Array.isArray(r && r.subtitles) ? r.subtitles : []).filter((x) => x && x.lang && x.url);
+    return { streams: Array.isArray(r && r.streams) ? r.streams : [], subtitles, error: r && r.error || "" };
   } catch (e) {
     note("resolver", e && e.code || "call_failed");
-    return { streams: [], error: e && e.code || "call_failed" };
+    return { streams: [], subtitles: [], error: e && e.code || "call_failed" };
   }
 }
 async function viaCapture(url, referer) {
@@ -2038,7 +2039,7 @@ async function openServer(server, referer, budget) {
   if (!s) return null;
   const headers = headersOf(s);
   const mime = isHls(s) ? HLS : /\.mp4(\?|$)/i.test(s.url) ? "video/mp4" : void 0;
-  return { url: s.url, ...mime ? { mime } : {}, ...Object.keys(headers).length ? { headers } : {} };
+  return { url: s.url, ...mime ? { mime } : {}, ...Object.keys(headers).length ? { headers } : {}, ...r.subtitles.length ? { subtitles: r.subtitles } : {} };
 }
 var SITES = { a: { name: "am", servers, referer: AM + "/" }, o: { name: "org", servers: servers2, referer: ORG + "/" } };
 var LETTER = { am: "a", org: "o" };

@@ -1,7 +1,7 @@
 {
   "id": "cinecalidad",
   "name": "CineCalidad",
-  "version": "1.6.2",
+  "version": "1.6.3",
   "telemetry": true,
   "apiVersion": 31,
   "entry": "plugin.js",
@@ -127,7 +127,7 @@
   },
   "signature": {
     "authorKey": "6693946bd5c56196960959c4b9665fad5094374bcb85ddb282f8bf762c835263",
-    "value": "c307ce45a152808f067d456c2b05f132622b1cf87a71971009507ed4523c971cf7720c5a7b01b08ba2d0c42555f3f8f5bb6a946cf8511968d20fff9c2a8d370d"
+    "value": "3ff75af4162f51ff654d4e891dee8badbc566a9ebad01fb77413f5df03b218968b2c8f62b91dfdf866649c671d7e87b3988c12d6ca20485bb1ecd0a234113709"
   },
   "bundles": [
     "xuper-plugin/kino-plugin-kino-resolver"
