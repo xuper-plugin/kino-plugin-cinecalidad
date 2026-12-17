@@ -1034,17 +1034,21 @@ function infoOf2(page) {
   for (const k of INFO_KEYS) if (page && page[k] !== void 0) info[k] = page[k];
   return info;
 }
+function withYear(info, r) {
+  if (!info.year && /^(19|20)\d{2}$/.test(r.year)) info.year = r.year;
+  return info;
+}
 async function details3(ref) {
   const r = parseRef(ref);
   if (!r || r.kind !== "movie") return null;
-  return infoOf2((await withBackup(() => details(r), () => details2(r))).value);
+  return withYear(infoOf2((await withBackup(() => details(r), () => details2(r))).value), r);
 }
 async function episodes3(ref) {
   const r = parseRef(ref);
   if (!r || r.kind !== "series") throw kino.error("not_found", "not a series ref: " + ref, { userMessage: t("notFound") });
   const answer = (await withBackup(() => episodes(r), () => episodes2(r))).value;
   if (!answer.episodes.length) throw kino.error("not_found", "no episodes for " + ref, { userMessage: t("noEpisodes") });
-  return { series: infoOf2(answer.series), episodes: answer.episodes };
+  return { series: withYear(infoOf2(answer.series), r), episodes: answer.episodes };
 }
 
 // src/std/model.js

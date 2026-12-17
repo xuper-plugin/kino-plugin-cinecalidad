@@ -200,10 +200,16 @@ function infoOf(page) {
   return info;
 }
 
+/** The year the ref carries (as a string) when the page gave none. */
+export function withYear(info, r) {
+  if (!info.year && /^(19|20)\d{2}$/.test(r.year)) info.year = r.year;
+  return info;
+}
+
 export async function details(ref) {
   const r = parseRef(ref);
   if (!r || r.kind !== "movie") return null;
-  return infoOf((await withBackup(() => am.details(r), () => org.details(r))).value);
+  return withYear(infoOf((await withBackup(() => am.details(r), () => org.details(r))).value), r);
 }
 
 export async function episodes(ref) {
@@ -211,5 +217,5 @@ export async function episodes(ref) {
   if (!r || r.kind !== "series") throw kino.error("not_found", "not a series ref: " + ref, { userMessage: t("notFound") });
   const answer = (await withBackup(() => am.episodes(r), () => org.episodes(r))).value;
   if (!answer.episodes.length) throw kino.error("not_found", "no episodes for " + ref, { userMessage: t("noEpisodes") });
-  return { series: infoOf(answer.series), episodes: answer.episodes };
+  return { series: withYear(infoOf(answer.series), r), episodes: answer.episodes };
 }

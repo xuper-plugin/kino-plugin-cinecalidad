@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { yearTabs, sectionTabs, tabRows, categories, homeRows, GENRES, FIRST_YEAR } from "../src/catalog.js";
+import { withYear, yearTabs, sectionTabs, tabRows, categories, homeRows, GENRES, FIRST_YEAR } from "../src/catalog.js";
 import { listBase, linksToPage } from "../src/am.js";
 import { listQuery, combinedRef } from "../src/org.js";
 import { headersOf, pickBest } from "../src/play.js";
@@ -104,4 +104,10 @@ test("streams: HLS preferred, header lists and referer merged", () => {
 
 test("every text exists in Spanish and English", () => {
   assert.deepEqual([...TEXT_KEYS.en].sort(), [...TEXT_KEYS.es].sort());
+});
+
+test("details and series answers carry the ref's year as a string when the page gave none", () => {
+  assert.equal(withYear({ title: "x" }, { year: "2026" }).year, "2026");
+  assert.equal(withYear({ year: "2020" }, { year: "2026" }).year, "2020");
+  assert.equal(withYear({}, { year: "" }).year, undefined);
 });
