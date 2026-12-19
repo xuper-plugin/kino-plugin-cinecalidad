@@ -7,7 +7,7 @@ import { screenTabs, screenTab } from "./catalog.js";
 import { filtersButton, filtersSheet, applyFilters } from "./filters.js";
 
 let std = null;
-const standard = () => (std ??= makeStandardScreen({
+const standard = () => (std ??= makeStandardScreen({ pluginId: "cinecalidad",
   kino, name: "CineCalidad", logo: LOGO, logoAspect: LOGO_ASPECT, needsResolver: true, hasSettings: true,
   // A smaller name on a phone keeps the bar on one line.
   nameStyle: { compact: "h5", expanded: "h4" },
